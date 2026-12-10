@@ -32,7 +32,8 @@
     box-sizing: border-box;
 }
 
-.nvb-hidden {
+.nvb-hidden,
+.live-stat[data-live="false"] {
     display: none !important;
 }
 

@@ -337,7 +337,7 @@
                     </div>
                 </div>
                 <div class="nvb-nav-right">
-                    <div class="nvb-online-pill"><span class="nvb-dot-mint"></span> 1.284 đang online</div>
+                    <div class="nvb-online-pill live-stat" id="nvbLiveOnline" data-live="false"><span class="nvb-dot-mint"></span> <span class="live-stat-val">-- đang online</span></div>
                     <button class="nvb-lang-btn" id="nvbLangBtn">${state.lang}</button>
                     ${rightBtn}
                 </div>
@@ -351,7 +351,7 @@
             <div class="nvb-footer-inner">
                 <div><strong style="letter-spacing:0.06em">NVB ARENA / FAN-MADE PROJECT</strong></div>
                 <div>Dự án cộng đồng • Không liên kết với nhà phát hành gốc</div>
-                <div style="color:var(--nvb-mint)"><span class="nvb-dot-mint"></span> Asia · Việt Nam &nbsp; ● &nbsp; 24 ms</div>
+                <div style="color:var(--nvb-mint)"><span class="nvb-dot-mint"></span> Asia · Việt Nam <span class="live-stat" id="nvbLivePing" data-live="false">&nbsp;●&nbsp; -- ms</span></div>
             </div>
         </footer>`;
     }
@@ -518,7 +518,7 @@
                                 <div class="nvb-player-meta">
                                     <small>BẠN • CHỦ PHÒNG</small>
                                     <strong>${state.playerName}</strong>
-                                    <span style="font-size:10px;color:var(--nvb-mint)">● &nbsp;24 ms</span>
+                                    <span class="live-stat" data-stat="p1-ping" data-live="false" style="font-size:12px;color:var(--nvb-mint)">● &nbsp;-- ms</span>
                                 </div>
                             </div>
                             <div class="nvb-player-ready">✓ &nbsp;Đã sẵn sàng</div>
@@ -530,7 +530,7 @@
                                 <div class="nvb-player-meta">
                                     <small>ĐỐI THỦ</small>
                                     <strong>${state.opponentName}</strong>
-                                    <span style="font-size:10px;color:var(--nvb-mint)">● &nbsp;31 ms</span>
+                                    <span class="live-stat" data-stat="p2-ping" data-live="false" style="font-size:12px;color:var(--nvb-mint)">● &nbsp;-- ms</span>
                                 </div>
                             </div>
                             <div class="nvb-player-ready">✓ &nbsp;Đã sẵn sàng</div>
