@@ -482,7 +482,18 @@
                 <button class="nvb-btn-dark" id="nvbJoinRoomBtn" style="min-width:130px">Vào phòng</button>
             </div>
             <button class="nvb-btn-gold" id="nvbCreateRoomBtn" style="min-width:240px"><span>${isSolo ? 'Vào chọn tướng' : 'Tạo phòng đấu'}</span><span>→</span></button>
-        </div>`;
+        </div>
+
+        ${state.mode ? `
+        <div class="nvb-sticky-continue">
+            <div class="nvb-sticky-info">
+                <span>Đang chọn:</span>
+                <strong>${modes.find(m => m.id === state.mode)?.title || 'ĐẤU ĐƠN'} (${modes.find(m => m.id === state.mode)?.badge || '1 VS 1'})</strong>
+            </div>
+            <button type="button" class="nvb-btn-gold" id="nvbStickyContinueBtn">
+                <span>Tiếp tục</span><span>→</span>
+            </button>
+        </div>` : ''}`;
     }
 
     function renderScreen3() {
@@ -988,7 +999,7 @@
         });
 
         const createBtn = document.getElementById('nvbCreateRoomBtn');
-        if (createBtn) createBtn.onclick = async () => {
+        const goNextFromMode = async () => {
             if (state.mode === 'training') {
                 if (state.edition === '500') await ensureTceamCatalog();
                 resetDraft();
@@ -1000,6 +1011,9 @@
                 render();
             }
         };
+        if (createBtn) createBtn.onclick = goNextFromMode;
+        const stickyBtn = document.getElementById('nvbStickyContinueBtn');
+        if (stickyBtn) stickyBtn.onclick = goNextFromMode;
 
         const joinBtn = document.getElementById('nvbJoinRoomBtn');
         if (joinBtn) joinBtn.onclick = () => {

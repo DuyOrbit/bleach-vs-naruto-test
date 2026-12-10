@@ -695,6 +695,36 @@
     display: flex;
     align-items: center;
     gap: 14px;
+    flex-wrap: wrap;
+}
+
+.nvb-sticky-continue {
+    position: sticky;
+    bottom: 0;
+    z-index: 30;
+    margin-top: 20px;
+    padding: 12px 20px;
+    background: rgba(16, 21, 31, 0.96);
+    backdrop-filter: blur(8px);
+    border: 1px solid var(--nvb-gold-border);
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.nvb-sticky-info {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    color: var(--nvb-muted);
+}
+
+.nvb-sticky-info strong {
+    color: var(--nvb-gold);
 }
 
 .nvb-input-dark {
