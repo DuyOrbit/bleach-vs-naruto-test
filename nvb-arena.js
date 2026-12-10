@@ -323,13 +323,13 @@
         <nav class="nvb-nav">
             <div class="nvb-nav-inner">
                 <div class="nvb-nav-left">
-                    <div class="nvb-brand" id="nvbBrandHome">
+                    <button type="button" class="nvb-brand" id="nvbBrandHome">
                         <div class="nvb-logo-box">N</div>
                         <div class="nvb-brand-text">
                             <strong>NVB</strong>
                             <span>ARENA</span>
                         </div>
-                    </div>
+                    </button>
                     <div class="nvb-links">
                         <button class="nvb-link ${state.navTab === 'arena' ? 'active' : ''}" data-nav="arena">ĐẤU TRƯỜNG</button>
                         <button class="nvb-link ${state.navTab === 'guide' ? 'active' : ''}" data-nav="guide">HƯỚNG DẪN</button>
@@ -450,7 +450,7 @@
             ${modes.map(m => {
                 const active = state.mode === m.id;
                 return `
-                <div class="nvb-mode-card ${active ? 'active' : ''}" data-mode="${m.id}">
+                <div class="nvb-mode-card ${active ? 'active' : ''}" data-mode="${m.id}" role="button" tabindex="0" aria-pressed="${active}">
                     <img class="nvb-mode-art" src="${m.img}" alt="${m.title}">
                     <div class="nvb-mode-grad"></div>
                     <div class="nvb-mode-top">
@@ -720,7 +720,7 @@
                 </div>`}
                 <div>
                     <div style="font-size:10px;font-weight:700;color:var(--nvb-gold);margin-bottom:8px">TƯỚNG CHÍNH (${d.p1Picks.length})</div>
-                    <div class="nvb-pick-card" id="nvbSlotP1Main">
+                    <div class="nvb-pick-card" id="nvbSlotP1Main" role="button" tabindex="0">
                         <img src="${p1Main?.avatar || 'assets/avatars/naruto.png'}" alt="">
                         <div class="nvb-pick-info">
                             <strong>${(p1Main?.name || 'NARUTO').toUpperCase()}</strong>
@@ -737,7 +737,7 @@
                 </div>`}
                 <div>
                     <div style="font-size:10px;font-weight:700;color:var(--nvb-muted);margin-bottom:8px">TƯỚNG HỖ TRỢ</div>
-                    <div class="nvb-assist-slot" id="nvbSlotP1Assist">
+                    <div class="nvb-assist-slot" id="nvbSlotP1Assist" role="button" tabindex="0">
                         ${p1A ? `<img src="${p1A.avatar}" alt=""><div><strong style="font-size:12px">${p1A.name}</strong><div style="font-size:10px;color:var(--nvb-mint)">✓ Đã chọn</div></div>`
                             : `<span style="font-size:26px;color:var(--nvb-muted)">+</span><div><div style="font-size:12px;font-weight:500;color:var(--nvb-muted)">Chưa lựa chọn</div><div style="font-size:9px;color:var(--nvb-muted)">Chọn nhân vật phụ</div></div>`}
                     </div>
@@ -982,6 +982,9 @@
 
         document.querySelectorAll('.nvb-mode-card').forEach(card => {
             card.onclick = () => { state.mode = card.dataset.mode; render(); };
+            card.onkeydown = (e) => {
+                if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); card.click(); }
+            };
         });
 
         const createBtn = document.getElementById('nvbCreateRoomBtn');
