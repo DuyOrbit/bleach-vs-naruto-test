@@ -17,7 +17,7 @@
     --nvb-red: #F07681;
     --nvb-red-bg: #4B202B;
     --nvb-text: #F3F6FC;
-    --nvb-muted: #99A5B8;
+    --nvb-muted: #B2BDCE;
 }
 
 #nvbArenaApp {
@@ -273,10 +273,10 @@
 }
 
 .nvb-hero-meta {
-    font-size: 10px;
+    font-size: 13px;
     font-weight: 700;
     color: var(--nvb-gold);
-    letter-spacing: 0.08em;
+    letter-spacing: 0.06em;
 }
 
 .nvb-section-head {
@@ -376,7 +376,7 @@
 }
 
 .nvb-edition-note {
-    font-size: 11px;
+    font-size: 13px;
     color: var(--nvb-muted);
 }
 
@@ -434,7 +434,7 @@
     justify-content: space-between;
     flex-wrap: wrap;
     gap: 16px;
-    font-size: 12px;
+    font-size: 13px;
     color: var(--nvb-muted);
     padding-top: 8px;
 }
@@ -625,14 +625,14 @@
 
 .nvb-quick-rules small {
     display: block;
-    font-size: 10px;
+    font-size: 13px;
     font-weight: 700;
     color: var(--nvb-muted);
     margin-bottom: 6px;
 }
 
 .nvb-quick-rules strong {
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 500;
 }
 
@@ -1295,11 +1295,13 @@
     max-width: 1440px;
     height: 100%;
     margin: 0 auto;
-    padding: 0 48px;
+    padding: 16px 48px;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    font-size: 11px;
+    flex-wrap: wrap;
+    gap: 10px 24px;
+    font-size: 13px;
     color: var(--nvb-muted);
 }
 
