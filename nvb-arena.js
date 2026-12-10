@@ -356,6 +356,16 @@
         </footer>`;
     }
 
+    function renderStepProgress(step) {
+        const labels = ['Phiên bản', 'Chế độ', 'Phòng', 'Vào trận'];
+        return `<nav class="nvb-stepper" aria-label="Tiến trình">${labels.map((label, idx) => {
+            const num = idx + 1;
+            const cls = num < step ? 'done' : (num === step ? 'active' : '');
+            const sep = idx < labels.length - 1 ? '<span class="nvb-stepper-sep">›</span>' : '';
+            return `<span class="nvb-stepper-item ${cls}"><strong>${num}.</strong> ${label}</span>${sep}`;
+        }).join('')}</nav>`;
+    }
+
     function renderScreen1() {
         return `
         <section class="nvb-hero">
@@ -374,7 +384,7 @@
                 <h2>CHỌN PHIÊN BẢN CỦA BẠN</h2>
                 <p>Hai trải nghiệm. Cùng một tinh thần đối kháng.</p>
             </div>
-            <div class="nvb-step-tag">01 / 04</div>
+            ${renderStepProgress(1)}
         </div>
 
         <div class="nvb-editions-grid">
@@ -433,7 +443,7 @@
                 <h1>BẠN MUỐN ĐẤU THẾ NÀO?</h1>
                 <p>${isSolo ? 'Chế độ Luyện tập / Chơi đơn vào thẳng chọn tướng, không cần tạo phòng.' : 'Chọn Đấu Đơn hoặc Đấu Đội để tự động tạo phòng Cấm & Chọn với bạn bè.'}</p>
             </div>
-            <div class="nvb-step-tag">02 / 04</div>
+            ${renderStepProgress(2)}
         </div>
 
         <div class="nvb-modes-grid">
@@ -489,7 +499,7 @@
                 <h1>PHÒNG ĐẤU CỦA ${state.playerName.toUpperCase()}</h1>
                 <p>Mời đối thủ vào phòng. Cả hai sẵn sàng là có thể vào Cấm & Chọn.</p>
             </div>
-            <div class="nvb-step-tag">03 / 04</div>
+            ${renderStepProgress(3)}
         </div>
 
         <div class="nvb-room-code-bar">

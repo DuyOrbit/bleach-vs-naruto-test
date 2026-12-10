@@ -303,10 +303,44 @@
 }
 
 .nvb-step-tag {
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 700;
     color: var(--nvb-muted);
     flex-shrink: 0;
+}
+
+.nvb-stepper {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--nvb-muted);
+    flex-shrink: 0;
+}
+
+.nvb-stepper-item {
+    padding: 5px 10px;
+    border-radius: 6px;
+    background: var(--nvb-surface);
+    border: 1px solid var(--nvb-border);
+    font-weight: 600;
+}
+
+.nvb-stepper-item.active {
+    background: var(--nvb-gold-bg);
+    border-color: var(--nvb-gold);
+    color: var(--nvb-gold);
+}
+
+.nvb-stepper-item.done {
+    color: var(--nvb-mint);
+    border-color: rgba(105, 216, 172, 0.35);
+}
+
+.nvb-stepper-sep {
+    color: var(--nvb-border);
+    font-weight: 700;
 }
 
 .nvb-editions-grid {
