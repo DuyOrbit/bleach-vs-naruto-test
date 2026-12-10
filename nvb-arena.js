@@ -379,7 +379,7 @@
 
         <div class="nvb-editions-grid">
             <div class="nvb-edition-card featured">
-                <img class="nvb-edition-art" src="assets/avatars/naruto.png" alt="Bản 2.6">
+                <img class="nvb-edition-art" src="assets/art-naruto.jpg" alt="Bản 2.6">
                 <div class="nvb-edition-grad"></div>
                 <div class="nvb-edition-body">
                     <span class="nvb-pill-gold">CLASSIC</span>
@@ -391,7 +391,7 @@
             </div>
 
             <div class="nvb-edition-card">
-                <img class="nvb-edition-art" src="assets/avatars/ichigo_bankai.png" alt="500 Tướng">
+                <img class="nvb-edition-art" src="assets/art-ichigo.jpg" alt="500 Tướng">
                 <div class="nvb-edition-grad"></div>
                 <div class="nvb-edition-body">
                     <span class="nvb-pill-cyan">MỞ RỘNG</span>
@@ -417,9 +417,9 @@
         const assistNote = hasAssist() ? ' + 1 hỗ trợ' : ' (Không hỗ trợ)';
         const assistBanNote = hasAssist() ? 'Cấm 3 tướng + 2 hỗ trợ · Chọn mù' : 'Cấm 3 tướng · Chọn mù';
         const modes = [
-            { id: '1v1', num: '01', badge: '1 VS 1', title: 'ĐẤU ĐƠN', tagline: 'Chơi với bạn · Tự động tạo phòng.', desc: `1 tướng chính${assistNote} / người\n${assistBanNote}`, img: 'assets/avatars/naruto.png' },
-            { id: '3v3', num: '02', badge: '3 VS 3', title: 'ĐẤU ĐỘI', tagline: 'Chơi với bạn · Xây đội hình 3v3.', desc: `3 tướng chính${assistNote} / người\n${assistBanNote}`, img: 'assets/avatars/sasuke_susanoo.png' },
-            { id: 'training', num: '03', badge: 'SOLO / LUYỆN TẬP', title: 'LUYỆN TẬP', tagline: 'Chơi đơn · Vào thẳng trận không cần cấm chọn.', desc: `Tự do chọn tướng${hasAssist() ? ' và hỗ trợ' : ''}\nKhông cấm chọn · Vào ngay đấu trường`, img: 'assets/avatars/kakashi.png' }
+            { id: '1v1', num: '01', badge: '1 VS 1', title: 'ĐẤU ĐƠN', tagline: 'Chơi với bạn · Tự động tạo phòng.', desc: `1 tướng chính${assistNote} / người\n${assistBanNote}`, img: 'assets/art-naruto.jpg' },
+            { id: '3v3', num: '02', badge: '3 VS 3', title: 'ĐẤU ĐỘI', tagline: 'Chơi với bạn · Xây đội hình 3v3.', desc: `3 tướng chính${assistNote} / người\n${assistBanNote}`, img: 'assets/art-sasuke.jpg' },
+            { id: 'training', num: '03', badge: 'SOLO / LUYỆN TẬP', title: 'LUYỆN TẬP', tagline: 'Chơi đơn · Vào thẳng trận không cần cấm chọn.', desc: `Tự do chọn tướng${hasAssist() ? ' và hỗ trợ' : ''}\nKhông cấm chọn · Vào ngay đấu trường`, img: 'assets/art-kakashi.jpg' }
         ];
         const isSolo = state.mode === 'training';
         return `
