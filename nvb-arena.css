@@ -285,12 +285,14 @@
     display: flex;
     justify-content: space-between;
     align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 10px 20px;
     margin-bottom: 24px;
 }
 
 .nvb-section-head h2 {
     margin: 0;
-    font-size: 23px;
+    font-size: clamp(1.15rem, 2.2vw, 1.45rem);
     font-weight: 700;
     color: var(--nvb-text);
 }
@@ -305,6 +307,7 @@
     font-size: 12px;
     font-weight: 700;
     color: var(--nvb-muted);
+    flex-shrink: 0;
 }
 
 .nvb-editions-grid {
@@ -477,12 +480,15 @@
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 12px 24px;
     margin-bottom: 28px;
 }
 
 .nvb-page-title-row h1 {
     margin: 0;
-    font-size: 36px;
+    font-size: clamp(1.45rem, 3.5vw, 2.25rem);
+    line-height: 1.18;
     font-weight: 900;
 }
 
