@@ -194,38 +194,45 @@
 /* Screen 01: Edition Select */
 .nvb-hero {
     position: relative;
-    height: 376px;
+    min-height: 360px;
     border-radius: 12px;
     overflow: hidden;
-    background: #0b0e16;
+    background: #07090E;
     border: 1px solid #1b2230;
     margin-bottom: 32px;
-    display: flex;
-    align-items: center;
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    align-items: stretch;
 }
 
 .nvb-hero-art {
-    position: absolute;
-    right: 0;
-    top: 0;
-    width: 68%;
+    position: relative;
+    width: 100%;
     height: 100%;
+    min-height: 240px;
     background-size: cover;
     background-position: center;
-    opacity: 0.9;
+    order: 2;
 }
 
 .nvb-hero-overlay {
     position: absolute;
     inset: 0;
-    background: linear-gradient(90deg, #07090E 0%, rgba(7, 9, 14, 0.96) 40%, rgba(7, 9, 14, 0.2) 72%, rgba(7, 9, 14, 0.05) 100%);
+    background: linear-gradient(90deg, #07090E 0%, rgba(7, 9, 14, 0.35) 28%, rgba(7, 9, 14, 0) 65%);
+    pointer-events: none;
+    z-index: 1;
 }
 
 .nvb-hero-content {
     position: relative;
     z-index: 2;
-    padding: 0 28px;
-    max-width: 580px;
+    padding: 36px 28px 36px 36px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
+    background: #07090E;
+    order: 1;
 }
 
 .nvb-pill-gold {
