@@ -278,18 +278,31 @@ const PORT = process.env.PORT || 3000;
 const rooms = new Map();
 
 // 3. Healthcheck endpoints (hỗ trợ cả Render, UptimeRobot lẫn Fly.io)
-function getHealthData() {
+async function getHealthData() {
+    let redisOk = null;
+    let redisError = null;
+    if (typeof store.ping === 'function') {
+        try {
+            const pong = await store.ping();
+            redisOk = pong === 'PONG';
+        } catch (err) {
+            redisOk = false;
+            redisError = err.message;
+        }
+    }
     return {
         status: 'ok',
         roomStore: store.kind,
+        redisOk,
+        ...(redisError ? { redisError } : {}),
         uptime: Math.round(process.uptime()),
         rooms: rooms.size,
         activeWsClients: wss.clients.size,
         memoryUsageMB: Math.round(process.memoryUsage().rss / 1024 / 1024)
     };
 }
-app.get('/health', (req, res) => res.json(getHealthData()));
-app.get('/healthz', (req, res) => res.json(getHealthData()));
+app.get('/health', asyncRoute(async (req, res) => res.json(await getHealthData())));
+app.get('/healthz', asyncRoute(async (req, res) => res.json(await getHealthData())));
 
 // 4. WebSocket Heartbeat: Giữ kết nối qua Proxy (chống timeout 60s) & dọn socket chết
 const HEARTBEAT_INTERVAL = 30000; // 30s
