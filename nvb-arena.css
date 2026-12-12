@@ -1418,6 +1418,339 @@
 }
 
 /* ==========================================
+   1. BẢNG CÀI ĐẶT (NVB SETTINGS DRAWER)
+   ========================================== */
+.nvb-settings-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(3, 5, 10, 0.72);
+    backdrop-filter: blur(4px);
+    z-index: 900;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease;
+}
+
+.nvb-settings-drawer {
+    position: fixed;
+    top: 0;
+    right: 0;
+    width: 420px;
+    max-width: 100vw;
+    height: 100vh;
+    background: var(--nvb-surface);
+    border-left: 1px solid var(--nvb-border);
+    z-index: 910;
+    display: flex;
+    flex-direction: column;
+    transform: translateX(100%);
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    color: var(--nvb-text);
+}
+
+body.nvb-settings-open .nvb-settings-backdrop {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+body.nvb-settings-open .nvb-settings-drawer {
+    transform: translateX(0);
+}
+
+.nvb-settings-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px 24px;
+    border-bottom: 1px solid var(--nvb-border);
+}
+
+.nvb-settings-head h2 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    color: var(--nvb-text);
+}
+
+.nvb-settings-close {
+    width: 36px;
+    height: 36px;
+    border-radius: 6px;
+    background: var(--nvb-surface-3);
+    border: 1px solid var(--nvb-border);
+    color: var(--nvb-muted);
+    font-size: 22px;
+    line-height: 1;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.nvb-settings-close:hover {
+    color: var(--nvb-text);
+    border-color: var(--nvb-gold);
+}
+
+.nvb-settings-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    padding: 14px 24px;
+    border-bottom: 1px solid var(--nvb-border);
+    background: var(--nvb-surface-3);
+}
+
+.nvb-settings-tab {
+    height: 36px;
+    border-radius: 6px;
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--nvb-muted);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.nvb-settings-tab:hover {
+    color: var(--nvb-text);
+}
+
+.nvb-settings-tab.is-active {
+    background: var(--nvb-gold-bg);
+    border-color: var(--nvb-gold-border);
+    color: var(--nvb-gold);
+}
+
+.nvb-settings-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px 24px 28px;
+}
+
+.nvb-settings-panel {
+    display: none;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.nvb-settings-panel.is-active {
+    display: flex;
+}
+
+.nvb-settings-group {
+    background: var(--nvb-surface-3);
+    border: 1px solid var(--nvb-border);
+    border-radius: 8px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.nvb-settings-label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.nvb-settings-label {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--nvb-text);
+}
+
+.nvb-settings-sublabel {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--nvb-muted);
+    margin-top: 4px;
+}
+
+.nvb-settings-select {
+    width: 100%;
+    height: 40px;
+    background: var(--nvb-surface-4);
+    border: 1px solid var(--nvb-border);
+    border-radius: 6px;
+    color: var(--nvb-text);
+    padding: 0 12px;
+    font-family: inherit;
+    font-size: 13px;
+}
+
+.nvb-settings-btn-outline {
+    width: 100%;
+    height: 40px;
+    border-radius: 6px;
+    background: var(--nvb-surface);
+    border: 1px solid var(--nvb-gold-border);
+    color: var(--nvb-gold);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.nvb-settings-btn-outline:hover {
+    background: var(--nvb-gold-bg);
+}
+
+.nvb-gp-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--nvb-muted);
+}
+
+.nvb-gp-status::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--nvb-red);
+    display: inline-block;
+}
+
+.nvb-gp-status.is-connected {
+    color: var(--nvb-mint);
+}
+
+.nvb-gp-status.is-connected::before {
+    background: var(--nvb-mint);
+    box-shadow: 0 0 8px rgba(105, 216, 172, 0.7);
+}
+
+.nvb-radio-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px;
+    background: var(--nvb-surface-4);
+    border: 1px solid var(--nvb-border);
+    border-radius: 6px;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+}
+
+.nvb-radio-card:has(input:checked) {
+    border-color: var(--nvb-gold);
+    background: rgba(255, 181, 71, 0.08);
+}
+
+.nvb-radio-card input {
+    margin-top: 3px;
+    accent-color: var(--nvb-gold);
+}
+
+.nvb-radio-content {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.nvb-radio-content strong {
+    font-size: 13px;
+    color: var(--nvb-text);
+}
+
+.nvb-radio-content span {
+    font-size: 12px;
+    color: var(--nvb-muted);
+    line-height: 1.4;
+}
+
+.nvb-settings-note {
+    margin: 2px 0 0;
+    font-size: 12px;
+    color: var(--nvb-muted);
+}
+
+.nvb-check-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    color: var(--nvb-text);
+    cursor: pointer;
+    padding-top: 4px;
+}
+
+.nvb-check-row input {
+    accent-color: var(--nvb-gold);
+    width: 16px;
+    height: 16px;
+}
+
+.nvb-guide-list {
+    margin: 0;
+    padding-left: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--nvb-muted);
+    line-height: 1.45;
+}
+
+.nvb-guide-list strong {
+    color: var(--nvb-text);
+}
+
+.nvb-guide-keys {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+}
+
+.nvb-guide-keys > div {
+    background: var(--nvb-surface-4);
+    border: 1px solid var(--nvb-border);
+    border-radius: 6px;
+    padding: 8px 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+}
+
+.nvb-guide-keys strong {
+    color: var(--nvb-gold);
+    font-weight: 800;
+}
+
+.nvb-guide-keys span {
+    color: var(--nvb-muted);
+}
+
+.nvb-guide-tip {
+    margin: 0;
+    font-size: 13px;
+    color: var(--nvb-muted);
+    line-height: 1.5;
+}
+
+.nvb-settings-drawer button:focus-visible,
+.nvb-settings-drawer select:focus-visible,
+.nvb-settings-drawer input:focus-visible {
+    outline: 2px solid var(--nvb-gold);
+    outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+    .nvb-settings-drawer {
+        width: 100%;
+    }
+}
+
+/* ==========================================
    SYSTEM-WIDE NVB ARENA THEME OVERRIDES
    (In-Game Toolbar, HUD, Modals, Controls, Lobby)
    ========================================== */

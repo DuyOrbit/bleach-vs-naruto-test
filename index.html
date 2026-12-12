@@ -894,5 +894,106 @@
     <script src="tceam-hub.js?v=1.0"></script>
     <script src="main.js?v=3.1"></script>
     <script src="nvb-arena.js?v=1.0"></script>
+
+    <!-- ==========================================
+         NVB ARENA: BẢNG CÀI ĐẶT (SETTINGS DRAWER)
+         ========================================== -->
+    <div id="nvbSettingsBackdrop" class="nvb-settings-backdrop"></div>
+    <aside id="nvbSettingsDrawer" class="nvb-settings-drawer" aria-hidden="true" aria-label="Cài đặt">
+        <div class="nvb-settings-head">
+            <h2>CÀI ĐẶT</h2>
+            <button type="button" id="nvbSettingsClose" class="nvb-settings-close" aria-label="Đóng cài đặt">&times;</button>
+        </div>
+
+        <div class="nvb-settings-tabs" role="tablist">
+            <button type="button" class="nvb-settings-tab is-active" data-settings-tab="controls">Điều khiển</button>
+            <button type="button" class="nvb-settings-tab" data-settings-tab="network">Mạng</button>
+            <button type="button" class="nvb-settings-tab" data-settings-tab="guide">Cách chơi</button>
+        </div>
+
+        <div class="nvb-settings-body">
+            <!-- Panel 1: Điều khiển -->
+            <section class="nvb-settings-panel is-active" data-settings-panel="controls">
+                <div class="nvb-settings-group">
+                    <label class="nvb-settings-label" for="nvbSetKeyLayout">Kiểu bố trí phím bàn phím</label>
+                    <select id="nvbSetKeyLayout" class="nvb-settings-select"></select>
+                    <button type="button" id="nvbOpenKeyEditor" class="nvb-settings-btn-outline">Tùy chỉnh từng phím</button>
+                </div>
+
+                <div class="nvb-settings-group">
+                    <div class="nvb-settings-label-row">
+                        <span class="nvb-settings-label">Tay cầm (Gamepad)</span>
+                        <span id="nvbGamepadStatus" class="nvb-gp-status">Chưa cắm tay cầm</span>
+                    </div>
+                    <label class="nvb-settings-sublabel" for="nvbSetGamepadTarget">Áp dụng cho người chơi</label>
+                    <select id="nvbSetGamepadTarget" class="nvb-settings-select"></select>
+                    <label class="nvb-settings-sublabel" for="nvbSetGamepadPreset">Cấu hình nút tay cầm</label>
+                    <select id="nvbSetGamepadPreset" class="nvb-settings-select"></select>
+                </div>
+            </section>
+
+            <!-- Panel 2: Mạng -->
+            <section class="nvb-settings-panel" data-settings-panel="network">
+                <div class="nvb-settings-group">
+                    <span class="nvb-settings-label">Chế độ mạng</span>
+                    <label class="nvb-radio-card">
+                        <input type="radio" name="nvbNetMode" value="stream" checked>
+                        <div class="nvb-radio-content">
+                            <strong>Stream (Ổn định)</strong>
+                            <span>Truyền hình ảnh trực tiếp từ chủ phòng, dễ tương thích mọi mạng.</span>
+                        </div>
+                    </label>
+                    <label class="nvb-radio-card">
+                        <input type="radio" name="nvbNetMode" value="input_sync">
+                        <div class="nvb-radio-content">
+                            <strong>Lockstep (Thử nghiệm, nét hơn)</strong>
+                            <span>Chỉ truyền tín hiệu phím bấm, hình ảnh sắc nét nguyên bản.</span>
+                        </div>
+                    </label>
+                    <p class="nvb-settings-note">Chỉ chủ phòng đổi được chế độ mạng.</p>
+                </div>
+
+                <div class="nvb-settings-group">
+                    <label class="nvb-settings-label" for="nvbSetStreamQuality">Chất lượng hình</label>
+                    <select id="nvbSetStreamQuality" class="nvb-settings-select"></select>
+                    <label class="nvb-check-row" for="nvbSetAutoDownscale">
+                        <input type="checkbox" id="nvbSetAutoDownscale">
+                        <span>Tự giảm chất lượng khi mạng yếu</span>
+                    </label>
+                </div>
+            </section>
+
+            <!-- Panel 3: Cách chơi -->
+            <section class="nvb-settings-panel" data-settings-panel="guide">
+                <div class="nvb-settings-group">
+                    <span class="nvb-settings-label">Cách chơi online</span>
+                    <ol class="nvb-guide-list">
+                        <li><strong>Tạo phòng</strong> hoặc nhập mã phòng từ bạn bè.</li>
+                        <li>Gửi <strong>mã 6 số</strong> cho đối thủ tham gia.</li>
+                        <li>Hai bên bấm <strong>Sẵn sàng</strong> để vào phiên đấu.</li>
+                        <li>Thực hiện <strong>Cấm &amp; Chọn</strong> tướng rồi bấm <strong>Xuất trận</strong>.</li>
+                    </ol>
+                </div>
+
+                <div class="nvb-settings-group">
+                    <span class="nvb-settings-label">Phím mặc định P1</span>
+                    <div class="nvb-guide-keys">
+                        <div><strong>W A S D</strong><span>Di chuyển</span></div>
+                        <div><strong>J</strong><span>Đánh</span></div>
+                        <div><strong>K</strong><span>Nhảy</span></div>
+                        <div><strong>L</strong><span>Lướt</span></div>
+                        <div><strong>U</strong><span>Chiêu</span></div>
+                        <div><strong>I</strong><span>Chiêu đặc biệt</span></div>
+                        <div><strong>O</strong><span>Trợ thủ</span></div>
+                    </div>
+                </div>
+
+                <div class="nvb-settings-group">
+                    <span class="nvb-settings-label">Mẹo giảm độ trễ</span>
+                    <p class="nvb-guide-tip">Dùng mạng dây hoặc ngồi gần router Wi-Fi 5GHz để giảm ping và giật khung hình.</p>
+                </div>
+            </section>
+        </div>
+    </aside>
 </body>
 </html>
