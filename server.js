@@ -426,23 +426,64 @@ staticDirs.forEach(dir => {
     }));
 });
 
-// Route tường minh cho style.css để đảm bảo 100% trả về text/css đúng chuẩn (khử lỗi Vercel)
+// Route tường minh cho các file tĩnh chính (đảm bảo @vercel/nft đóng gói & trả đúng MIME type trên Vercel)
 app.get('/style.css', (req, res) => {
     res.setHeader('Content-Type', 'text/css; charset=UTF-8');
     res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
-    const cssPath = path.join(process.cwd(), 'style.css');
-    res.sendFile(cssPath, (err) => {
+    res.sendFile(path.join(process.cwd(), 'style.css'), (err) => {
         if (err) res.sendFile(path.join(__dirname, 'style.css'));
     });
 });
 
-// Route tường minh cho main.js
+app.get('/nvb-arena.css', (req, res) => {
+    res.setHeader('Content-Type', 'text/css; charset=UTF-8');
+    res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+    res.sendFile(path.join(process.cwd(), 'nvb-arena.css'), (err) => {
+        if (err) res.sendFile(path.join(__dirname, 'nvb-arena.css'));
+    });
+});
+
 app.get('/main.js', (req, res) => {
     res.setHeader('Content-Type', 'application/javascript; charset=UTF-8');
     res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
-    const jsPath = path.join(process.cwd(), 'main.js');
-    res.sendFile(jsPath, (err) => {
+    res.sendFile(path.join(process.cwd(), 'main.js'), (err) => {
         if (err) res.sendFile(path.join(__dirname, 'main.js'));
+    });
+});
+
+app.get('/nvb-arena.js', (req, res) => {
+    res.setHeader('Content-Type', 'application/javascript; charset=UTF-8');
+    res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+    res.sendFile(path.join(process.cwd(), 'nvb-arena.js'), (err) => {
+        if (err) res.sendFile(path.join(__dirname, 'nvb-arena.js'));
+    });
+});
+
+app.get('/tceam-hub.js', (req, res) => {
+    res.setHeader('Content-Type', 'application/javascript; charset=UTF-8');
+    res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+    res.sendFile(path.join(process.cwd(), 'tceam-hub.js'), (err) => {
+        if (err) res.sendFile(path.join(__dirname, 'tceam-hub.js'));
+    });
+});
+
+app.get('/donate.jpg', (req, res) => {
+    res.setHeader('Content-Type', 'image/jpeg');
+    res.setHeader('Cache-Control', 'public, max-age=2592000, immutable');
+    res.sendFile(path.join(process.cwd(), 'donate.jpg'), (err) => {
+        if (err) res.sendFile(path.join(__dirname, 'donate.jpg'));
+    });
+});
+
+app.get('/assets/*', (req, res, next) => {
+    const rel = String(req.params[0] || '').replace(/^\/+/, '');
+    if (!rel || rel.includes('..')) return next();
+    const cwdAsset = path.join(process.cwd(), 'assets', rel);
+    res.sendFile(cwdAsset, (err) => {
+        if (!err) return;
+        res.sendFile(path.join(__dirname, 'assets', rel), (err2) => {
+            if (err2) next();
+        });
     });
 });
 
