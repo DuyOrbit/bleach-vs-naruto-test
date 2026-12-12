@@ -6,22 +6,34 @@
 // ==========================================
 const lsClock = (function () {
     const realNow = performance.now.bind(performance);
-    let vtime = realNow(), lastReal = realNow(), frozen = false, active = false;
-    const vnow = () => vtime;
+    let active = false;     // đang trong trận Lockstep
+    let frozen = false;     // Lockstep: thiếu phím => đứng yên
+    let offset = 0;         // độ lệch giữa giờ ảo và giờ thật (giữ cho giờ ảo không bao giờ chạy lùi)
+    let stepTime = 0;       // giờ ảo ở chế độ Lockstep
+    let lastReal = realNow();
+    // Ngoài Lockstep: giờ ảo = giờ thật (game vẫn chạy khi cửa sổ bị che / thu nhỏ / tab ẩn)
+    // Trong Lockstep: giờ ảo chỉ tiến theo từng lượt vẽ, tối đa 30ms/lượt (tối đa 1 khung), đứng yên khi thiếu phím
+    const vnow = () => active ? stepTime : realNow() - offset;
     try { performance.now = vnow; } catch (e) {
         try { Object.defineProperty(performance, 'now', { value: vnow, configurable: true }); } catch (_) {}
     }
     const rAF = window.requestAnimationFrame.bind(window);
     window.requestAnimationFrame = (cb) => rAF(() => {
         const r = realNow();
-        if (!frozen) vtime += Math.min(active ? 30 : 100, Math.max(0, r - lastReal));
+        if (active && !frozen) stepTime += Math.min(30, Math.max(0, r - lastReal));
         lastReal = r;
-        cb(vtime);
+        cb(vnow());
     });
     return {
-        freeze() { frozen = true; },
+        freeze() { if (active) frozen = true; },
         unfreeze() { if (frozen) { frozen = false; lastReal = realNow(); } },
-        setActive(v) { active = !!v; },
+        setActive(v) {
+            v = !!v;
+            if (v === active) return;
+            if (v) { stepTime = realNow() - offset; lastReal = realNow(); frozen = false; }
+            else { offset = realNow() - stepTime; frozen = false; }
+            active = v;
+        },
         realNow,
         get frozen() { return frozen; }
     };
@@ -461,7 +473,7 @@ const EDITIONS = {
         fps: 30,
         type: 'classic',
         url: 'game.swf',
-        cdnUrl: 'https://cdn.jsdelivr.net/gh/DuyOrbit/naruto-vs-bleach-online@main/public/game.swf',
+        cdnUrl: 'https://cdn.jsdelivr.net/gh/DuyOrbit/naruto-vs-bleach-online@main/game.swf',
         base: './',
         badge: '⚔️ BVN 2.6 Cổ Điển (30 FPS)'
     },
@@ -708,7 +720,7 @@ if (gameEditionSelect) {
 // TỐI ƯU HÓA BĂNG THÔNG CHO MÁY CHỦ
 // Tải game.swf từ CDN jsDelivr + Lưu vào Cache Storage máy người chơi
 // ==========================================
-const GAME_SWF_CDN_URL = "https://cdn.jsdelivr.net/gh/DuyOrbit/naruto-vs-bleach-online@main/public/game.swf";
+const GAME_SWF_CDN_URL = "https://cdn.jsdelivr.net/gh/DuyOrbit/naruto-vs-bleach-online@main/game.swf";
 const GAME_SWF_LOCAL_URL = "game.swf";
 
 async function getGameSwfUrl() {

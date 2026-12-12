@@ -532,6 +532,15 @@ app.get('/fighter/*', (req, res, next) => {
     return res.redirect(302, 'https://cdn.jsdelivr.net/gh/DuyOrbit/naruto-vs-bleach-online@main/fighter/' + encodeURI(rel));
 });
 
+// Ruffle của dự án (ruffle.js + 2 file .wasm ~14MB): chạy local thì phát file, trên Vercel chuyển sang jsDelivr
+app.get('/ruffle/*', (req, res, next) => {
+    const rel = String(req.params[0] || '').replace(/^\/+/, '');
+    if (!rel || rel.includes('..')) return next();
+    const localPath = path.join(process.cwd(), 'ruffle', rel);
+    if (fs.existsSync(localPath)) return res.sendFile(localPath);
+    return res.redirect(302, 'https://cdn.jsdelivr.net/gh/DuyOrbit/naruto-vs-bleach-online@main/ruffle/' + encodeURI(rel));
+});
+
 app.get('/music/*', (req, res, next) => {
     const rel = String(req.params[0] || '').replace(/^\/+/, '');
     if (!rel || rel.includes('..')) return next();
