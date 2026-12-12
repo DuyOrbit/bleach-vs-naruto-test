@@ -995,5 +995,42 @@
             </section>
         </div>
     </aside>
+
+    <!-- ==========================================
+         NVB ARENA: MÀN KẾT QUẢ SAU TRẬN (MATCH RESULT)
+         ========================================== -->
+    <div id="nvbMatchResult" class="nvb-match-result nvb-hidden" role="dialog" aria-modal="true" aria-label="Kết quả trận đấu">
+        <div class="nvb-result-card">
+            <div class="nvb-result-badge">KẾT QUẢ TRẬN ĐẤU</div>
+            <div data-r="headline" class="nvb-result-headline">CHIẾN THẮNG</div>
+
+            <div class="nvb-result-versus">
+                <div class="nvb-result-player p1">
+                    <img data-r="p1-avatar" class="nvb-result-avatar" src="assets/avatars/naruto.png" alt="">
+                    <span data-r="p1-name" class="nvb-result-name">Player 1</span>
+                    <span data-r="p1-char" class="nvb-result-char">Naruto Uzumaki</span>
+                </div>
+
+                <div class="nvb-result-center">
+                    <div data-r="score" class="nvb-result-score">1 - 0</div>
+                    <div data-r="format" class="nvb-result-format">BO3 • VÁN 1</div>
+                </div>
+
+                <div class="nvb-result-player p2">
+                    <img data-r="p2-avatar" class="nvb-result-avatar" src="assets/avatars/ichigo.png" alt="">
+                    <span data-r="p2-name" class="nvb-result-name">Player 2</span>
+                    <span data-r="p2-char" class="nvb-result-char">Ichigo Kurosaki</span>
+                </div>
+            </div>
+
+            <div data-r="status" class="nvb-result-status"></div>
+
+            <div class="nvb-result-actions">
+                <button type="button" id="nvbResultRematch" class="nvb-btn-gold">Đánh ván tiếp</button>
+                <button type="button" id="nvbResultBackRoom" class="nvb-btn-dark">Về phòng chờ</button>
+                <button type="button" id="nvbResultHome" class="nvb-btn-dark">Về trang chủ</button>
+            </div>
+        </div>
+    </div>
 </body>
 </html>
