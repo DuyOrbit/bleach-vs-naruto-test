@@ -281,6 +281,7 @@ const rooms = new Map();
 function getHealthData() {
     return {
         status: 'ok',
+        roomStore: store.kind,
         uptime: Math.round(process.uptime()),
         rooms: rooms.size,
         activeWsClients: wss.clients.size,
