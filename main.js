@@ -1159,10 +1159,15 @@ async function setupHostWebRtc() {
         const boostedSdp = (currentNetcodeMode === 'stream') ? boostSdpBitrate(offer.sdp) : offer.sdp;
         await peerConnection.setLocalDescription({ type: 'offer', sdp: boostedSdp });
         if (isVercelHost && currentHttpRoomId) {
+            // Chờ dò đường xong để offer mang sẵn toàn bộ ICE candidate (không phụ thuộc poll candidate)
+            const pcForOffer = peerConnection;
+            await waitIceGathering(pcForOffer, 2500);
+            if (pcForOffer !== peerConnection) return; // đã bị thay bằng kết nối mới trong lúc chờ
+            const fullOffer = pcForOffer.localDescription?.sdp || boostedSdp;
             fetch('/api/room/signal', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ roomId: currentHttpRoomId, role: 'host', offer: boostedSdp })
+                body: JSON.stringify({ roomId: currentHttpRoomId, role: 'host', offer: fullOffer })
             }).catch(() => {});
             // Mọi lần dựng lại kết nối (tạo phòng, khởi động lại, rớt mạng) đều cần nghe answer mới
             lastAppliedAnswerSdp = null;
@@ -1419,10 +1424,14 @@ async function handleWebRtcOffer(sdp) {
         const boostedSdp = boostSdpBitrate(answer.sdp);
         await peerConnection.setLocalDescription({ type: 'answer', sdp: boostedSdp });
         if (isVercelHost && currentHttpRoomId) {
+            const pcForAnswer = peerConnection;
+            await waitIceGathering(pcForAnswer, 2500);
+            if (pcForAnswer !== peerConnection) return;
+            const fullAnswer = pcForAnswer.localDescription?.sdp || boostedSdp;
             fetch('/api/room/answer', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ roomId: currentHttpRoomId, answer: boostedSdp })
+                body: JSON.stringify({ roomId: currentHttpRoomId, answer: fullAnswer })
             }).catch(() => {});
         } else {
             sendNetworkMessage({
@@ -2272,6 +2281,17 @@ let lastAppliedOfferSdp = null;   // Guest: offer đã xử lý (tránh áp lạ
 let lastAppliedAnswerSdp = null;  // Host: answer đã xử lý
 let reconnectState = null;        // { startedAt, attempts, timer }
 const RECONNECT_GIVE_UP_MS = 60000;
+
+// Chờ trình duyệt dò xong đường kết nối (ICE gathering) hoặc hết thời gian
+function waitIceGathering(pc, timeoutMs) {
+    return new Promise(resolve => {
+        if (!pc || pc.iceGatheringState === 'complete') return resolve();
+        const done = () => { clearTimeout(timer); pc.removeEventListener('icegatheringstatechange', onChange); resolve(); };
+        const onChange = () => { if (pc.iceGatheringState === 'complete') done(); };
+        const timer = setTimeout(done, timeoutMs);
+        pc.addEventListener('icegatheringstatechange', onChange);
+    });
+}
 
 function generateRoomCode() {
     return String(Math.floor(100000 + Math.random() * 900000));

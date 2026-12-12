@@ -125,7 +125,7 @@ app.get('/api/room/poll', asyncRoute(async (req, res) => {
     if (!isValidRoomId(roomId) || !isValidRole(role)) return res.status(400).json({ error: 'Dữ liệu không hợp lệ' });
     const room = await store.getRoom(roomId);
     if (!room) return res.status(404).json({ error: 'Phòng không tồn tại!' });
-    await store.saveRoom(room); // gia hạn TTL khi còn người poll
+    await store.touchRoom(roomId); // chỉ gia hạn TTL, KHÔNG ghi đè phòng (Redis: tránh xoá answer của khách)
     // Host nhận candidate của Guest và ngược lại
     const otherRole = role === 'host' ? 'guest' : 'host';
     const candidates = await store.takeCandidates(roomId, otherRole);
