@@ -496,6 +496,22 @@ app.get('/donate.jpg', (req, res) => {
     });
 });
 
+app.get('/game.swf', (req, res) => {
+    res.setHeader('Content-Type', 'application/x-shockwave-flash');
+    res.setHeader('Cache-Control', 'public, max-age=2592000, immutable');
+    res.sendFile(path.join(process.cwd(), 'game.swf'), (err) => {
+        if (err) res.sendFile(path.join(__dirname, 'game.swf'));
+    });
+});
+
+app.get('/game-lockstep.swf', (req, res) => {
+    res.setHeader('Content-Type', 'application/x-shockwave-flash');
+    res.setHeader('Cache-Control', 'public, max-age=2592000, immutable');
+    res.sendFile(path.join(process.cwd(), 'game-lockstep.swf'), (err) => {
+        if (err) res.sendFile(path.join(__dirname, 'game-lockstep.swf'));
+    });
+});
+
 app.get('/assets/*', (req, res, next) => {
     const rel = String(req.params[0] || '').replace(/^\/+/, '');
     if (!rel || rel.includes('..')) return next();
