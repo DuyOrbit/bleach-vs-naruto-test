@@ -1941,6 +1941,185 @@ body.nvb-settings-open .nvb-settings-drawer {
 }
 
 /* ==========================================
+   3. CHỈNH LẠI #keyModal THEO PHONG CÁCH NVB ARENA
+   ========================================== */
+#keyModal.modal-backdrop {
+    background: rgba(3, 5, 10, 0.78);
+    backdrop-filter: blur(6px);
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+#keyModal .modal-card {
+    background: var(--nvb-surface);
+    border: 1px solid var(--nvb-border);
+    border-radius: 12px;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+    color: var(--nvb-text);
+}
+
+#keyModal .modal-header {
+    padding: 18px 24px;
+    border-bottom: 1px solid var(--nvb-border);
+    background: var(--nvb-surface-3);
+    border-radius: 12px 12px 0 0;
+}
+
+#keyModal .modal-header h3 {
+    font-family: 'Inter', system-ui, sans-serif;
+    font-size: 16px;
+    font-weight: 900;
+    letter-spacing: 0.03em;
+    color: var(--nvb-text);
+}
+
+#keyModal .btn-close {
+    width: 34px;
+    height: 34px;
+    border-radius: 6px;
+    background: var(--nvb-surface);
+    border: 1px solid var(--nvb-border);
+    color: var(--nvb-muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+#keyModal .btn-close:hover {
+    color: var(--nvb-text);
+    border-color: var(--nvb-gold);
+}
+
+#keyModal .modal-body {
+    padding: 20px 24px;
+    gap: 16px;
+}
+
+#keyModal .key-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    border-bottom: 1px solid var(--nvb-border);
+    padding-bottom: 12px;
+}
+
+#keyModal .tab-btn {
+    padding: 8px 14px;
+    border-radius: 6px;
+    background: var(--nvb-surface-3);
+    border: 1px solid var(--nvb-border);
+    color: var(--nvb-muted);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+#keyModal .tab-btn:hover {
+    color: var(--nvb-text);
+}
+
+#keyModal .tab-btn.active {
+    background: var(--nvb-gold-bg);
+    border-color: var(--nvb-gold-border);
+    color: var(--nvb-gold);
+}
+
+#keyModal .preset-selector,
+#keyModal .gamepad-info-card,
+#keyModal .gamepad-controls-config {
+    background: var(--nvb-surface-3);
+    border: 1px solid var(--nvb-border);
+    border-radius: 8px;
+    padding: 14px 16px;
+}
+
+#keyModal .form-select {
+    background: var(--nvb-surface-4);
+    border: 1px solid var(--nvb-border);
+    border-radius: 6px;
+    color: var(--nvb-text);
+    font-family: inherit;
+    font-size: 13px;
+    padding: 8px 12px;
+}
+
+#keyModal .tab-note {
+    font-size: 13px;
+    color: var(--nvb-muted);
+    margin-bottom: 12px;
+}
+
+#keyModal .binding-list {
+    gap: 10px;
+}
+
+#keyModal .binding-item,
+#keyModal .binding-row {
+    background: var(--nvb-surface-3);
+    border: 1px solid var(--nvb-border);
+    border-radius: 6px;
+    padding: 10px 14px;
+}
+
+#keyModal .key-capture-btn,
+#keyModal .bind-btn {
+    background: var(--nvb-surface-4);
+    border: 1px solid var(--nvb-gold-border);
+    border-radius: 6px;
+    color: var(--nvb-gold);
+    font-weight: 800;
+    font-family: inherit;
+    padding: 6px 12px;
+}
+
+#keyModal .modal-footer {
+    padding: 16px 24px;
+    border-top: 1px solid var(--nvb-border);
+    background: var(--nvb-surface-3);
+    border-radius: 0 0 12px 12px;
+    gap: 10px;
+}
+
+#keyModal .btn-primary {
+    background: var(--nvb-gold);
+    color: var(--nvb-bg);
+    border: none;
+    border-radius: 6px;
+    font-weight: 700;
+    font-family: inherit;
+}
+
+#keyModal .btn-secondary {
+    background: var(--nvb-surface);
+    color: var(--nvb-text);
+    border: 1px solid var(--nvb-border);
+    border-radius: 6px;
+    font-weight: 600;
+    font-family: inherit;
+}
+
+#keyModal button:focus-visible,
+#keyModal select:focus-visible,
+#keyModal input:focus-visible {
+    outline: 2px solid var(--nvb-gold);
+    outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+    #keyModal .modal-card {
+        width: 100%;
+        max-height: 94vh;
+        border-radius: 10px;
+    }
+    #keyModal .modal-header,
+    #keyModal .modal-body,
+    #keyModal .modal-footer {
+        padding-left: 16px;
+        padding-right: 16px;
+    }
+}
+
+/* ==========================================
    SYSTEM-WIDE NVB ARENA THEME OVERRIDES
    (In-Game Toolbar, HUD, Modals, Controls, Lobby)
    ========================================== */
