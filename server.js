@@ -423,7 +423,14 @@ wss.on('connection', (ws) => {
 });
 
 // 5. Phục vụ file tĩnh (SWF, WASM, JS, CSS, ảnh)
-const staticDirs = [process.cwd(), __dirname];
+// - Vercel (Express): file tĩnh đặt trong thư mục public/ => Vercel phát qua CDN, không đi qua hàm này.
+// - Chạy local (npm start): Express tự phát từ public/ (hoặc thư mục gốc nếu chưa chuyển sang public/).
+const staticDirs = [...new Set([
+    path.join(process.cwd(), 'public'),
+    path.join(__dirname, 'public'),
+    process.cwd(),
+    __dirname
+])].filter(dir => fs.existsSync(dir));
 staticDirs.forEach(dir => {
     app.use(express.static(dir, {
         dotfiles: 'ignore',
@@ -440,76 +447,14 @@ staticDirs.forEach(dir => {
     }));
 });
 
-// Route tường minh cho các file tĩnh chính (đảm bảo @vercel/nft đóng gói & trả đúng MIME type trên Vercel)
-app.get('/style.css', (req, res) => {
-    res.setHeader('Content-Type', 'text/css; charset=UTF-8');
-    res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
-    res.sendFile(path.join(process.cwd(), 'style.css'), (err) => {
-        if (err) res.sendFile(path.join(__dirname, 'style.css'));
-    });
-});
-
-app.get('/nvb-arena.css', (req, res) => {
-    res.setHeader('Content-Type', 'text/css; charset=UTF-8');
-    res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
-    res.sendFile(path.join(process.cwd(), 'nvb-arena.css'), (err) => {
-        if (err) res.sendFile(path.join(__dirname, 'nvb-arena.css'));
-    });
-});
-
-app.get('/main.js', (req, res) => {
-    res.setHeader('Content-Type', 'application/javascript; charset=UTF-8');
-    res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
-    res.sendFile(path.join(process.cwd(), 'main.js'), (err) => {
-        if (err) res.sendFile(path.join(__dirname, 'main.js'));
-    });
-});
-
-app.get('/nvb-arena.js', (req, res) => {
-    res.setHeader('Content-Type', 'application/javascript; charset=UTF-8');
-    res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
-    res.sendFile(path.join(process.cwd(), 'nvb-arena.js'), (err) => {
-        if (err) res.sendFile(path.join(__dirname, 'nvb-arena.js'));
-    });
-});
-
-app.get('/tceam-hub.js', (req, res) => {
-    res.setHeader('Content-Type', 'application/javascript; charset=UTF-8');
-    res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
-    res.sendFile(path.join(process.cwd(), 'tceam-hub.js'), (err) => {
-        if (err) res.sendFile(path.join(__dirname, 'tceam-hub.js'));
-    });
-});
-
-app.get('/donate.jpg', (req, res) => {
-    res.setHeader('Content-Type', 'image/jpeg');
-    res.setHeader('Cache-Control', 'public, max-age=2592000, immutable');
-    res.sendFile(path.join(process.cwd(), 'donate.jpg'), (err) => {
-        if (err) res.sendFile(path.join(__dirname, 'donate.jpg'));
-    });
-});
-
-app.get('/assets/*', (req, res, next) => {
-    const rel = String(req.params[0] || '').replace(/^\/+/, '');
-    if (!rel || rel.includes('..')) return next();
-    const cwdAsset = path.join(process.cwd(), 'assets', rel);
-    res.sendFile(cwdAsset, (err) => {
-        if (!err) return;
-        res.sendFile(path.join(__dirname, 'assets', rel), (err2) => {
-            if (err2) next();
-        });
-    });
-});
-
 // Điều hướng trang về index.html (chỉ áp dụng cho trang web, KHÔNG bắt nhầm file tĩnh .css, .js, .swf)
 app.get('*', (req, res) => {
     if (req.path.match(/\.[a-zA-Z0-9]+$/)) {
         return res.status(404).send('Static file not found: ' + req.path);
     }
-    const htmlPath = path.join(process.cwd(), 'index.html');
-    res.sendFile(htmlPath, (err) => {
-        if (err) res.sendFile(path.join(__dirname, 'index.html'));
-    });
+    const htmlPath = staticDirs.map(d => path.join(d, 'index.html')).find(p => fs.existsSync(p));
+    if (!htmlPath) return res.status(404).send('index.html not found');
+    res.sendFile(htmlPath);
 });
 
 // Xử lý lỗi an toàn

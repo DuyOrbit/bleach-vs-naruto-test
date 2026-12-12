@@ -461,7 +461,7 @@ const EDITIONS = {
         fps: 30,
         type: 'classic',
         url: 'game.swf',
-        cdnUrl: 'https://cdn.jsdelivr.net/gh/DuyOrbit/naruto-vs-bleach-online@main/game.swf',
+        cdnUrl: 'https://cdn.jsdelivr.net/gh/DuyOrbit/naruto-vs-bleach-online@main/public/game.swf',
         base: './',
         badge: '⚔️ BVN 2.6 Cổ Điển (30 FPS)'
     },
@@ -708,7 +708,7 @@ if (gameEditionSelect) {
 // TỐI ƯU HÓA BĂNG THÔNG CHO MÁY CHỦ
 // Tải game.swf từ CDN jsDelivr + Lưu vào Cache Storage máy người chơi
 // ==========================================
-const GAME_SWF_CDN_URL = "https://cdn.jsdelivr.net/gh/DuyOrbit/naruto-vs-bleach-online@main/game.swf";
+const GAME_SWF_CDN_URL = "https://cdn.jsdelivr.net/gh/DuyOrbit/naruto-vs-bleach-online@main/public/game.swf";
 const GAME_SWF_LOCAL_URL = "game.swf";
 
 async function getGameSwfUrl() {

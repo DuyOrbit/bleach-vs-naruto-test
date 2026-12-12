@@ -1,21 +1,28 @@
 {
   "version": 2,
   "cleanUrls": false,
-  "functions": {
-    "api/index.js": {
-      "includeFiles": "{nvb-arena.css,nvb-arena.js,tceam-hub.js,donate.jpg,assets/**}"
-    }
-  },
   "rewrites": [
-    { "source": "/api/(.*)", "destination": "/api" },
-    { "source": "/healthz", "destination": "/api" },
-    { "source": "/config.js", "destination": "/api" }
+    {
+      "source": "/api/(.*)",
+      "destination": "/api"
+    },
+    {
+      "source": "/healthz",
+      "destination": "/api"
+    },
+    {
+      "source": "/config.js",
+      "destination": "/api"
+    }
   ],
   "headers": [
     {
       "source": "/(.*)",
       "headers": [
-        { "key": "Access-Control-Allow-Origin", "value": "*" }
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "*"
+        }
       ]
     },
     {
