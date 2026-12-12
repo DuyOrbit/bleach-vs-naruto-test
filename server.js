@@ -40,188 +40,235 @@ app.use((req, res, next) => {
 });
 
 // ==========================================
-// VERCEL / SERVERLESS SIGNALING ENDPOINTS (HONG KONG / SINGAPORE - 15ms PING)
-// Loại bỏ hoàn toàn máy chủ Mỹ (Render), người chơi tại Việt Nam kết nối siêu tốc
+// HTTP SIGNALING (dùng cho Vercel / serverless)
+// Phòng được lưu qua lib/roomStore.js:
+//   - Có Upstash Redis => lưu Redis (bắt buộc trên Vercel)
+//   - Không có        => lưu RAM (chạy local)
 // ==========================================
-const httpRooms = new Map();
+const { createStore, newRoom } = require('./lib/roomStore');
+const store = createStore();
 
-// Tự động dọn phòng HTTP sau 30 phút
-setInterval(() => {
-    const now = Date.now();
-    for (const [id, r] of httpRooms.entries()) {
-        if (now - (r.lastActive || 0) > 30 * 60 * 1000) {
-            httpRooms.delete(id);
-        }
-    }
-}, 60000);
+// Bọc route async: lỗi Redis/mạng không làm sập server, trả 500 gọn gàng
+const asyncRoute = fn => (req, res) => {
+    Promise.resolve(fn(req, res)).catch(err => {
+        console.error('[API] Lỗi:', req.method, req.path, err.message);
+        if (!res.headersSent) res.status(500).json({ error: 'Lỗi máy chủ, vui lòng thử lại' });
+    });
+};
 
-app.post('/api/room/create', (req, res) => {
+// roomId chỉ cho phép chữ, số, gạch ngang, gạch dưới (chống key rác / injection)
+const isValidRoomId = id => typeof id === 'string' && /^[A-Za-z0-9_-]{3,40}$/.test(id);
+const isValidRole = r => r === 'host' || r === 'guest';
+
+app.post('/api/room/create', asyncRoute(async (req, res) => {
     const { roomId, offer } = req.body || {};
-    if (!roomId) return res.status(400).json({ error: 'Missing roomId' });
-    let room = httpRooms.get(roomId);
+    if (!isValidRoomId(roomId)) return res.status(400).json({ error: 'roomId không hợp lệ' });
+    let room = await store.getRoom(roomId);
     if (!room) {
-        room = {
-            roomId,
-            createdAt: Date.now(),
-            lastActive: Date.now(),
-            offer: offer || null,
-            answer: null,
-            hostCandidates: [],
-            guestCandidates: [],
-            status: 'waiting'
-        };
-        httpRooms.set(roomId, room);
-    } else {
-        room.lastActive = Date.now();
-        if (offer) room.offer = offer;
+        room = newRoom(roomId, offer);
+    } else if (room.hostClaimed) {
+        // Mã đã có người dùng => client tự sinh mã khác
+        return res.status(409).json({ error: 'Mã phòng đã tồn tại' });
+    } else if (offer) {
+        room.offer = offer; // phòng Quick Match do server tạo sẵn, host vào nhận
     }
+    room.hostClaimed = true;
+    await store.saveRoom(room);
     res.json({ ok: true, roomId });
-});
+}));
 
-app.post('/api/room/join', (req, res) => {
+app.post('/api/room/join', asyncRoute(async (req, res) => {
     const { roomId } = req.body || {};
-    const room = httpRooms.get(roomId);
+    if (!isValidRoomId(roomId)) return res.status(400).json({ error: 'Mã phòng không hợp lệ' });
+    const room = await store.getRoom(roomId);
     if (!room) return res.status(404).json({ error: 'Phòng không tồn tại hoặc đã hết hạn!' });
-    room.lastActive = Date.now();
     room.status = 'matched';
+    await store.saveRoom(room);
     res.json({ ok: true, roomId, offer: room.offer });
-});
+}));
 
-app.post('/api/room/signal', (req, res) => {
-    const { roomId, role, offer, answer } = req.body || {};
-    const room = httpRooms.get(roomId);
+app.post('/api/room/signal', asyncRoute(async (req, res) => {
+    const { roomId, offer, answer } = req.body || {};
+    if (!isValidRoomId(roomId)) return res.status(400).json({ error: 'Mã phòng không hợp lệ' });
+    const room = await store.getRoom(roomId);
     if (!room) return res.status(404).json({ error: 'Phòng không tồn tại!' });
-    room.lastActive = Date.now();
-    if (offer) room.offer = offer;
-    if (answer) room.answer = answer;
-    res.json({ ok: true });
-});
-
-app.post('/api/room/answer', (req, res) => {
-    const { roomId, answer } = req.body || {};
-    const room = httpRooms.get(roomId);
-    if (!room) return res.status(404).json({ error: 'Phòng không tồn tại!' });
-    room.lastActive = Date.now();
-    room.answer = answer;
-    res.json({ ok: true });
-});
-
-app.post('/api/room/candidate', (req, res) => {
-    const { roomId, role, candidate } = req.body || {};
-    const room = httpRooms.get(roomId);
-    if (!room) return res.status(404).json({ error: 'Phòng không tồn tại!' });
-    room.lastActive = Date.now();
-    if (candidate) {
-        if (role === 'host') room.hostCandidates.push(candidate);
-        else room.guestCandidates.push(candidate);
+    if (offer) {
+        room.offer = offer;
+        room.answer = null; // offer mới (khởi động lại / kết nối lại) => answer cũ hết hiệu lực
     }
+    if (answer) room.answer = answer;
+    await store.saveRoom(room);
     res.json({ ok: true });
-});
+}));
 
-app.get('/api/room/poll', (req, res) => {
-    const { roomId, role } = req.query;
-    const room = httpRooms.get(roomId);
+app.post('/api/room/answer', asyncRoute(async (req, res) => {
+    const { roomId, answer } = req.body || {};
+    if (!isValidRoomId(roomId)) return res.status(400).json({ error: 'Mã phòng không hợp lệ' });
+    const room = await store.getRoom(roomId);
     if (!room) return res.status(404).json({ error: 'Phòng không tồn tại!' });
-    room.lastActive = Date.now();
+    room.answer = answer;
+    await store.saveRoom(room);
+    res.json({ ok: true });
+}));
+
+app.post('/api/room/candidate', asyncRoute(async (req, res) => {
+    const { roomId, role, candidate } = req.body || {};
+    if (!isValidRoomId(roomId) || !isValidRole(role)) return res.status(400).json({ error: 'Dữ liệu không hợp lệ' });
+    const room = await store.getRoom(roomId);
+    if (!room) return res.status(404).json({ error: 'Phòng không tồn tại!' });
+    if (candidate) await store.pushCandidate(roomId, role, candidate);
+    res.json({ ok: true });
+}));
+
+app.get('/api/room/poll', asyncRoute(async (req, res) => {
+    const { roomId, role } = req.query;
+    if (!isValidRoomId(roomId) || !isValidRole(role)) return res.status(400).json({ error: 'Dữ liệu không hợp lệ' });
+    const room = await store.getRoom(roomId);
+    if (!room) return res.status(404).json({ error: 'Phòng không tồn tại!' });
+    await store.saveRoom(room); // gia hạn TTL khi còn người poll
+    // Host nhận candidate của Guest và ngược lại
+    const otherRole = role === 'host' ? 'guest' : 'host';
+    const candidates = await store.takeCandidates(roomId, otherRole);
     if (role === 'host') {
-        const candidates = room.guestCandidates;
-        room.guestCandidates = [];
         res.json({ answer: room.answer, candidates, status: room.status });
     } else {
-        const candidates = room.hostCandidates;
-        room.hostCandidates = [];
         res.json({ offer: room.offer, candidates, status: room.status });
     }
-});
+}));
 
 // ==========================================
-// QUICK MATCH (GHÉP TRẬN NGẪU NHIÊN GIỐNG ANIMUGEN /online)
+// QUICK MATCH (GHÉP TRẬN NGẪU NHIÊN)
 // ==========================================
-const matchQueue = []; // [{ playerId, name, joinedAt, matchedRoomId, role, opponentName }]
-const matchedPlayers = new Map(); // playerId -> { roomId, role, opponentName, matchedAt }
-
-function cleanupMatchmaking() {
-    const now = Date.now();
-    for (let i = matchQueue.length - 1; i >= 0; i--) {
-        if (now - matchQueue[i].lastSeen > 25000) {
-            matchQueue.splice(i, 1);
-        }
-    }
-    for (const [pid, info] of matchedPlayers.entries()) {
-        if (now - info.matchedAt > 5 * 60 * 1000) {
-            matchedPlayers.delete(pid);
-        }
-    }
+async function matchStats() {
+    const q = await store.getQueue();
+    return { searching: q.length, playing: await store.countRooms() };
 }
 
-app.post('/api/matchmaking/join', (req, res) => {
-    cleanupMatchmaking();
+app.post('/api/matchmaking/join', asyncRoute(async (req, res) => {
     const { playerId, name } = req.body || {};
-    if (!playerId) return res.status(400).json({ error: 'Missing playerId' });
+    if (!playerId || typeof playerId !== 'string') return res.status(400).json({ error: 'Missing playerId' });
 
-    const existingMatch = matchedPlayers.get(playerId);
-    if (existingMatch) {
-        return res.json({ state: 'matched', ...existingMatch, searching: matchQueue.length, playing: httpRooms.size });
-    }
+    const result = await store.withQueueLock(async () => {
+        const existing = await store.getMatch(playerId);
+        if (existing) return { state: 'matched', ...existing };
 
-    let entry = matchQueue.find(p => p.playerId === playerId);
-    if (!entry) {
-        entry = { playerId, name: (name || 'Fighter').slice(0, 24), joinedAt: Date.now(), lastSeen: Date.now() };
-        matchQueue.push(entry);
-    } else {
-        entry.lastSeen = Date.now();
-    }
+        const queue = await store.getQueue();
+        let entry = queue.find(p => p.playerId === playerId);
+        if (!entry) {
+            entry = { playerId, name: String(name || 'Fighter').slice(0, 24), joinedAt: Date.now(), lastSeen: Date.now() };
+            queue.push(entry);
+        } else {
+            entry.lastSeen = Date.now();
+        }
 
-    if (matchQueue.length >= 2) {
-        const p1 = matchQueue.shift();
-        const p2 = matchQueue.shift();
-        const roomId = 'qm-' + Math.random().toString(36).substring(2, 8);
-        httpRooms.set(roomId, {
-            roomId,
-            createdAt: Date.now(),
-            lastActive: Date.now(),
-            offer: null,
-            answer: null,
-            hostCandidates: [],
-            guestCandidates: [],
-            status: 'waiting'
-        });
-        const now = Date.now();
-        matchedPlayers.set(p1.playerId, { roomId, role: 'host', opponentName: p2.name, matchedAt: now });
-        matchedPlayers.set(p2.playerId, { roomId, role: 'guest', opponentName: p1.name, matchedAt: now });
-        const mine = matchedPlayers.get(playerId);
-        return res.json({ state: 'matched', ...mine, searching: matchQueue.length, playing: httpRooms.size });
-    }
+        if (queue.length >= 2) {
+            const p1 = queue.shift();
+            const p2 = queue.shift();
+            const roomId = 'qm-' + Math.random().toString(36).substring(2, 8);
+            await store.saveRoom(newRoom(roomId, null));
+            const now = Date.now();
+            const m1 = { roomId, role: 'host', opponentName: p2.name, matchedAt: now };
+            const m2 = { roomId, role: 'guest', opponentName: p1.name, matchedAt: now };
+            await store.setMatch(p1.playerId, m1);
+            await store.setMatch(p2.playerId, m2);
+            await store.setQueue(queue);
+            const mine = p1.playerId === playerId ? m1 : p2.playerId === playerId ? m2 : null;
+            if (mine) return { state: 'matched', ...mine };
+            return { state: 'searching' };
+        }
 
-    res.json({ state: 'searching', searching: matchQueue.length, playing: httpRooms.size });
-});
+        await store.setQueue(queue);
+        return { state: 'searching' };
+    });
 
-app.get('/api/matchmaking/status', (req, res) => {
-    cleanupMatchmaking();
+    res.json({ ...result, ...(await matchStats()) });
+}));
+
+app.get('/api/matchmaking/status', asyncRoute(async (req, res) => {
     const { playerId } = req.query;
     if (!playerId) return res.status(400).json({ error: 'Missing playerId' });
 
-    const matched = matchedPlayers.get(playerId);
-    if (matched) {
-        return res.json({ state: 'matched', ...matched, searching: matchQueue.length, playing: httpRooms.size });
-    }
-    const q = matchQueue.find(p => p.playerId === playerId);
-    if (!q) {
-        return res.json({ state: 'idle', searching: matchQueue.length, playing: httpRooms.size });
-    }
-    q.lastSeen = Date.now();
-    res.json({ state: 'searching', searching: matchQueue.length, playing: httpRooms.size });
-});
+    const matched = await store.getMatch(playerId);
+    if (matched) return res.json({ state: 'matched', ...matched, ...(await matchStats()) });
 
-app.post('/api/matchmaking/leave', (req, res) => {
+    const state = await store.withQueueLock(async () => {
+        const queue = await store.getQueue();
+        const q = queue.find(p => p.playerId === playerId);
+        if (!q) return 'idle';
+        q.lastSeen = Date.now();
+        await store.setQueue(queue);
+        return 'searching';
+    });
+    res.json({ state, ...(await matchStats()) });
+}));
+
+app.post('/api/matchmaking/leave', asyncRoute(async (req, res) => {
     const { playerId } = req.body || {};
     if (playerId) {
-        const idx = matchQueue.findIndex(p => p.playerId === playerId);
-        if (idx !== -1) matchQueue.splice(idx, 1);
-        matchedPlayers.delete(playerId);
+        await store.withQueueLock(async () => {
+            const queue = await store.getQueue();
+            await store.setQueue(queue.filter(p => p.playerId !== playerId));
+        });
+        await store.deleteMatch(playerId);
     }
     res.json({ ok: true });
-});
+}));
+
+// Số liệu thật cho giao diện (thay cho "1.284 đang online" giả)
+app.get('/api/stats', asyncRoute(async (req, res) => {
+    res.json(await matchStats());
+}));
+
+// ==========================================
+// /config.js: sinh từ biến môi trường TURN_CONFIG (JSON) khi deploy.
+// Local: nếu có file config.js thật thì express.static phía dưới không
+// được dùng tới vì route này đứng trước => ưu tiên file thật nếu tồn tại.
+// ==========================================
+const fs = require('fs');
+
+// Lấy TURN server (giúp người dùng 4G / mạng NAT chặt kết nối được).
+// Hỗ trợ 3 cách, ưu tiên theo thứ tự:
+//   1. Cloudflare TURN: CF_TURN_KEY_ID + CF_TURN_API_TOKEN (credential tự sinh, hạn 24h)
+//   2. Metered.ca:      METERED_DOMAIN (vd: tenapp.metered.live) + METERED_API_KEY
+//   3. Tĩnh:            TURN_CONFIG = JSON mảng iceServers
+let turnCache = { servers: null, expiresAt: 0 };
+async function getTurnServers() {
+    if (turnCache.servers && Date.now() < turnCache.expiresAt) return turnCache.servers;
+    let servers = [];
+    try {
+        if (process.env.CF_TURN_KEY_ID && process.env.CF_TURN_API_TOKEN) {
+            const r = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${process.env.CF_TURN_KEY_ID}/credentials/generate-ice-servers`, {
+                method: 'POST',
+                headers: { Authorization: 'Bearer ' + process.env.CF_TURN_API_TOKEN, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ ttl: 86400 })
+            });
+            const d = await r.json();
+            const ice = d.iceServers;
+            servers = Array.isArray(ice) ? ice : (ice ? [ice] : []);
+        } else if (process.env.METERED_DOMAIN && process.env.METERED_API_KEY) {
+            const r = await fetch(`https://${process.env.METERED_DOMAIN}/api/v1/turn/credentials?apiKey=${encodeURIComponent(process.env.METERED_API_KEY)}`);
+            const d = await r.json();
+            servers = Array.isArray(d) ? d : [];
+        } else if (process.env.TURN_CONFIG) {
+            servers = JSON.parse(process.env.TURN_CONFIG);
+        }
+    } catch (e) {
+        console.warn('[TURN] Không lấy được TURN server:', e.message);
+        servers = [];
+    }
+    // Chỉ giữ TURN (STUN client đã có sẵn), cache 1 giờ
+    servers = servers.filter(s => s && s.urls);
+    turnCache = { servers, expiresAt: Date.now() + (servers.length ? 3600e3 : 60e3) };
+    return servers;
+}
+
+app.get('/config.js', asyncRoute(async (req, res) => {
+    const localFile = path.join(__dirname, 'config.js');
+    if (fs.existsSync(localFile)) return res.sendFile(localFile);
+    const turn = await getTurnServers();
+    res.type('application/javascript').set('Cache-Control', 'no-store')
+        .send('window.BVN_TURN_CONFIG = ' + JSON.stringify(turn) + ';\n');
+}));
 
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server });

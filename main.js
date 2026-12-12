@@ -1,4 +1,34 @@
 // ==========================================
+// ĐỒNG HỒ ẢO CHO RUFFLE (phải chạy trước khi Ruffle tick)
+// Ruffle lấy giờ từ performance.now() và tham số requestAnimationFrame.
+// - Bình thường: theo giờ thật, mỗi lượt vẽ tối đa 100ms (tránh chạy bù quá nhiều khung)
+// - Lockstep: mỗi lượt tối đa 30ms => tối đa 1 khung/lượt; đóng băng khi chờ phím
+// ==========================================
+const lsClock = (function () {
+    const realNow = performance.now.bind(performance);
+    let vtime = realNow(), lastReal = realNow(), frozen = false, active = false;
+    const vnow = () => vtime;
+    try { performance.now = vnow; } catch (e) {
+        try { Object.defineProperty(performance, 'now', { value: vnow, configurable: true }); } catch (_) {}
+    }
+    const rAF = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (cb) => rAF(() => {
+        const r = realNow();
+        if (!frozen) vtime += Math.min(active ? 30 : 100, Math.max(0, r - lastReal));
+        lastReal = r;
+        cb(vtime);
+    });
+    return {
+        freeze() { frozen = true; },
+        unfreeze() { if (frozen) { frozen = false; lastReal = realNow(); } },
+        setActive(v) { active = !!v; },
+        realNow,
+        get frozen() { return frozen; }
+    };
+})();
+window.lsClock = lsClock;
+
+// ==========================================
 // BLEACH VS NARUTO - 60FPS HD REMOTE PLAY
 // Đồng bộ 1 game duy nhất • 100% Khớp màn hình
 // WebRTC Canvas 60FPS HD Stream + Audio Sync
@@ -458,7 +488,8 @@ let ruffleCanvas = null;
 let pingInterval = null;
 
 // Cấu hình Vercel Serverless Signaling (Hong Kong / Singapore Node - 15ms Ping - Direct P2P)
-const isVercelHost = window.location.host.includes('vercel.app') || window.location.hostname.includes('vercel.app') || window.BVN_USE_HTTP_SIGNALING === true;
+// HTTP signaling là mặc định ở mọi nơi (local, Fly, Vercel). Muốn dùng lại WebSocket cũ: window.BVN_USE_WS_SIGNALING = true
+const isVercelHost = window.BVN_USE_WS_SIGNALING !== true;
 let currentHttpRoomId = null;
 let httpPollInterval = null;
 let hasTriggeredPeerConnected = false;
@@ -680,6 +711,11 @@ const GAME_SWF_CDN_URL = "https://cdn.jsdelivr.net/gh/DuyOrbit/naruto-vs-bleach-
 const GAME_SWF_LOCAL_URL = "game.swf";
 
 async function getGameSwfUrl() {
+    if (window.__wantLockstepSwf) {
+        window.__loadedSwfKind = 'lockstep';
+        return 'game-lockstep.swf?v=1';
+    }
+    window.__loadedSwfKind = 'normal';
     const isLocalhost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
     if (isLocalhost) {
         return GAME_SWF_LOCAL_URL + "?v=" + Date.now();
@@ -1014,6 +1050,7 @@ async function setupHostWebRtc() {
 
     // Kênh dữ liệu P2P trực tiếp cho phím bấm (không vòng qua server WebSocket)
     setupInputChannel(peerConnection.createDataChannel('bvn-input', { ordered: false, maxRetransmits: 0 }));
+    setupCtrlChannel(peerConnection.createDataChannel('bvn-ctrl', { ordered: true }));
     let videoSender = null;
 
     if (currentNetcodeMode === 'stream') {
@@ -1092,6 +1129,7 @@ async function setupHostWebRtc() {
 
     peerConnection.onconnectionstatechange = () => {
         console.log("Host PeerConnection state:", peerConnection.connectionState);
+        handlePeerStateForReconnect('host', peerConnection.connectionState);
         if (peerConnection.connectionState === 'connected') {
             if (httpPollInterval) {
                 clearInterval(httpPollInterval);
@@ -1125,6 +1163,9 @@ async function setupHostWebRtc() {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ roomId: currentHttpRoomId, role: 'host', offer: boostedSdp })
             }).catch(() => {});
+            // Mọi lần dựng lại kết nối (tạo phòng, khởi động lại, rớt mạng) đều cần nghe answer mới
+            lastAppliedAnswerSdp = null;
+            startSignalingPoll('host');
         } else {
             sendNetworkMessage({
                 type: 'webrtc_offer',
@@ -1273,7 +1314,8 @@ function setupGuestWebRtc() {
 
     // Nhận kênh P2P phím bấm do Host tạo
     peerConnection.ondatachannel = (event) => {
-        setupInputChannel(event.channel);
+        if (event.channel.label === 'bvn-ctrl') setupCtrlChannel(event.channel);
+        else setupInputChannel(event.channel);
     };
 
     if (currentNetcodeMode === 'stream') {
@@ -1318,6 +1360,7 @@ function setupGuestWebRtc() {
 
     peerConnection.onconnectionstatechange = () => {
         console.log("Guest PeerConnection state:", peerConnection.connectionState);
+        handlePeerStateForReconnect('guest', peerConnection.connectionState);
         if (peerConnection.connectionState === 'connected') {
             if (httpPollInterval) {
                 clearInterval(httpPollInterval);
@@ -1778,6 +1821,23 @@ function handleUserKeyEvent(e, eventType) {
     const code = e.code;
     const isKeyDown = (eventType === 'keydown');
 
+    // LOCKSTEP: phím chỉ đi vào bộ đệm lockstep, không bao giờ lọt vào Flash
+    if (lockstepEngine.active) {
+        const binds = myRole === 'guest' ? userKeyBindings.p2 : userKeyBindings.p1;
+        const lsAction = findActionByCode(binds, code);
+        const gameKey = lsAction || ['Enter', 'Space', 'Escape', 'KeyP'].includes(code) ||
+            findActionByCode(userKeyBindings.p1, code) || findActionByCode(userKeyBindings.p2, code);
+        if (gameKey) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            if (lsAction && !e.repeat) {
+                lockstepEngine.setKey(lsAction, isKeyDown);
+                updateInputHud(myRole === 'guest' ? 'p2' : 'p1', lsAction, isKeyDown);
+            }
+        }
+        return;
+    }
+
     // Khách bấm phím bất kỳ => bật tiếng stream (trình duyệt yêu cầu tương tác người dùng)
     if (myRole === 'guest' && remoteVideo && remoteVideo.muted && remoteVideo.srcObject) {
         remoteVideo.muted = false;
@@ -1919,6 +1979,17 @@ function sendNetworkMessage(data) {
 function handleNetworkMessage(data) {
     if (!data) return;
 
+    if (data.type === 'ls_in') { lockstepEngine.onRemote(data); return; }
+    if (data.type === 'ls_hash') { lockstepEngine.onPeerHashes(data.h); return; }
+
+    // Tin của giao diện NVB Arena (phòng, chat, Cấm & Chọn)
+    if (typeof data.type === 'string' && data.type.startsWith('arena_')) {
+        if (window.NvbArena && typeof window.NvbArena.onNetMessage === 'function') {
+            window.NvbArena.onNetMessage(data);
+        }
+        return;
+    }
+
     // 1. Host tạo phòng thành công
     if (data.type === 'room_created') {
         myRole = 'host';
@@ -1926,6 +1997,9 @@ function handleNetworkMessage(data) {
         hostRoomInfo.classList.remove('hidden');
         hostRoomCode.value = data.roomId;
         updateRoleDisplay('host');
+        if (window.NvbArena && typeof window.NvbArena.onRoomCreated === 'function') {
+            window.NvbArena.onRoomCreated(data.roomId);
+        }
         updateStatus('waiting', `Đang mở phòng [${data.roomId}] • Chờ bạn bè tham gia...`);
         return;
     }
@@ -2187,10 +2261,135 @@ function handleNetworkMessage(data) {
 // ==========================================
 // 8. TẠO PHÒNG & THAM GIA PHÒNG
 // ==========================================
-async function createRoomHttp(roomId) {
+// ==========================================
+// HTTP SIGNALING + TỰ KẾT NỐI LẠI
+// - Mã phòng 6 số, tự đổi mã nếu trùng
+// - Poll chỉ chạy khi CHƯA kết nối / đang kết nối lại (tiết kiệm request)
+// - Rớt mạng: Guest poll lại chờ offer mới, Host dựng lại kết nối (tối đa 60s)
+// ==========================================
+let lastAppliedOfferSdp = null;   // Guest: offer đã xử lý (tránh áp lại offer cũ)
+let lastAppliedAnswerSdp = null;  // Host: answer đã xử lý
+let reconnectState = null;        // { startedAt, attempts, timer }
+const RECONNECT_GIVE_UP_MS = 60000;
+
+function generateRoomCode() {
+    return String(Math.floor(100000 + Math.random() * 900000));
+}
+
+function stopSignalingPoll() {
+    if (httpPollInterval) {
+        clearInterval(httpPollInterval);
+        httpPollInterval = null;
+    }
+}
+
+function startSignalingPoll(role) {
+    stopSignalingPoll();
+    const roomId = currentHttpRoomId;
+    if (!roomId) return;
+    let busy = false;
+    httpPollInterval = setInterval(async () => {
+        if (busy) return;
+        if (roomId !== currentHttpRoomId) { stopSignalingPoll(); return; }
+        if (peerConnection && peerConnection.connectionState === 'connected') {
+            stopSignalingPoll();
+            return;
+        }
+        busy = true;
+        try {
+            const pollRes = await fetch(`/api/room/poll?roomId=${encodeURIComponent(roomId)}&role=${role}`);
+            if (pollRes.status === 404) {
+                stopSignalingPoll();
+                showSyncNotification('⚠️ Phòng đã hết hạn hoặc bị đóng.', 4000);
+                return;
+            }
+            if (!pollRes.ok) return;
+            const pollData = await pollRes.json();
+
+            if (role === 'host') {
+                if (pollData.answer && pollData.answer !== lastAppliedAnswerSdp &&
+                    peerConnection && peerConnection.signalingState === 'have-local-offer') {
+                    lastAppliedAnswerSdp = pollData.answer;
+                    console.log('[HTTP Signaling] Host nhận Answer từ Guest');
+                    await handleWebRtcAnswer(pollData.answer);
+                }
+            } else {
+                if (pollData.offer && pollData.offer !== lastAppliedOfferSdp) {
+                    lastAppliedOfferSdp = pollData.offer;
+                    console.log('[HTTP Signaling] Guest nhận Offer mới từ Host');
+                    await handleWebRtcOffer(pollData.offer);
+                }
+            }
+
+            if (Array.isArray(pollData.candidates)) {
+                for (const cand of pollData.candidates) {
+                    await handleWebRtcCandidate(cand); // tự xếp hàng nếu chưa có remoteDescription
+                }
+            }
+        } catch (_) {
+            // lỗi mạng tạm thời: lần poll sau thử lại
+        } finally {
+            busy = false;
+        }
+    }, 400);
+}
+
+// Gọi từ onconnectionstatechange của cả Host lẫn Guest
+function handlePeerStateForReconnect(role, state) {
+    if (!isVercelHost || !currentHttpRoomId) return;
+
+    if (state === 'connected') {
+        if (reconnectState) {
+            clearTimeout(reconnectState.timer);
+            reconnectState = null;
+            showSyncNotification('🟢 Đã kết nối lại thành công!', 2500);
+        }
+        return;
+    }
+
+    if (state !== 'disconnected' && state !== 'failed') return;
+    if (!hasTriggeredPeerConnected) return; // chưa từng kết nối: đang trong lúc ghép, không phải rớt mạng
+
+    if (!reconnectState) {
+        reconnectState = { startedAt: Date.now(), attempts: 0, timer: null };
+        showSyncNotification('📡 Mất kết nối với đối thủ, đang kết nối lại...', 4000);
+    }
+    startSignalingPoll(role); // cả 2 bên đều nghe lại tín hiệu
+
+    if (role !== 'host') return; // Guest chỉ chờ offer mới từ Host
+
+    // 'disconnected' có thể tự hồi trong vài giây => chờ 4s rồi mới dựng lại
+    clearTimeout(reconnectState.timer);
+    const delay = state === 'failed' ? 300 : 4000;
+    reconnectState.timer = setTimeout(async () => {
+        if (!reconnectState) return;
+        if (peerConnection && peerConnection.connectionState === 'connected') return;
+        if (Date.now() - reconnectState.startedAt > RECONNECT_GIVE_UP_MS) {
+            showSyncNotification('❌ Không thể kết nối lại với đối thủ.', 6000);
+            if (window.NvbArena && typeof window.NvbArena.onPeerLost === 'function') window.NvbArena.onPeerLost();
+            reconnectState = null;
+            stopSignalingPoll();
+            return;
+        }
+        reconnectState.attempts++;
+        console.log(`[Reconnect] Host dựng lại kết nối (lần ${reconnectState.attempts})`);
+        lastAppliedAnswerSdp = null;
+        await setupHostWebRtc();
+        startSignalingPoll('host');
+        // Nếu sau 8s vẫn chưa nối được thì thử lại
+        reconnectState.timer = setTimeout(() => {
+            if (peerConnection && peerConnection.connectionState !== 'connected') {
+                handlePeerStateForReconnect('host', 'failed');
+            }
+        }, 8000);
+    }, delay);
+}
+
+async function createRoomHttp(roomId, attempt = 1) {
     currentHttpRoomId = roomId;
     hasTriggeredPeerConnected = false;
-    updateStatus('waiting', `Đang tạo phòng [${roomId}] trên máy chủ Vercel Hong Kong/Châu Á...`);
+    lastAppliedAnswerSdp = null;
+    updateStatus('waiting', `Đang tạo phòng [${roomId}]...`);
 
     try {
         const res = await fetch('/api/room/create', {
@@ -2199,45 +2398,17 @@ async function createRoomHttp(roomId) {
             body: JSON.stringify({ roomId })
         });
         const data = await res.json();
+        if (res.status === 409 && attempt < 5) {
+            return createRoomHttp(generateRoomCode(), attempt + 1); // trùng mã: đổi mã khác
+        }
         if (!data.ok) throw new Error(data.error || 'Lỗi tạo phòng');
 
         handleNetworkMessage({ type: 'room_created', roomId });
         await setupHostWebRtc();
-
-        // Bắt đầu poll nhận Answer và ICE Candidates từ Guest
-        if (httpPollInterval) clearInterval(httpPollInterval);
-        httpPollInterval = setInterval(async () => {
-            if (!peerConnection || peerConnection.connectionState === 'connected') {
-                if (peerConnection && peerConnection.connectionState === 'connected') {
-                    clearInterval(httpPollInterval);
-                    httpPollInterval = null;
-                }
-                return;
-            }
-            try {
-                const pollRes = await fetch(`/api/room/poll?roomId=${roomId}&role=host`);
-                if (!pollRes.ok) return;
-                const pollData = await pollRes.json();
-
-                if (pollData.answer && peerConnection.signalingState === 'have-local-offer') {
-                    console.log("[HTTP Signaling] Host nhận Answer từ Guest!");
-                    await peerConnection.setRemoteDescription(new RTCSessionDescription({ type: 'answer', sdp: pollData.answer }));
-                }
-
-                if (Array.isArray(pollData.candidates) && pollData.candidates.length > 0) {
-                    for (const cand of pollData.candidates) {
-                        try {
-                            await peerConnection.addIceCandidate(new RTCIceCandidate(cand));
-                        } catch (err) {
-                            console.warn("Lỗi add ICE candidate:", err);
-                        }
-                    }
-                }
-            } catch (_) {}
-        }, 400);
-
+        startSignalingPoll('host');
     } catch (e) {
         console.error("Lỗi createRoomHttp:", e);
+        if (window.NvbArena && typeof window.NvbArena.onCreateFailed === 'function') window.NvbArena.onCreateFailed(e.message);
         showSyncNotification("⚠️ Không thể tạo phòng: " + e.message, 4000);
         btnCreateRoom.disabled = false;
         btnCreateRoom.innerText = "➕ Tạo phòng mới";
@@ -2247,7 +2418,8 @@ async function createRoomHttp(roomId) {
 async function joinRoomHttp(roomId) {
     currentHttpRoomId = roomId;
     hasTriggeredPeerConnected = false;
-    updateStatus('waiting', `Đang kết nối phòng [${roomId}] qua Vercel Edge...`);
+    lastAppliedOfferSdp = null;
+    updateStatus('waiting', `Đang kết nối phòng [${roomId}]...`);
 
     try {
         const res = await fetch('/api/room/join', {
@@ -2257,7 +2429,10 @@ async function joinRoomHttp(roomId) {
         });
         const data = await res.json();
         if (!data.ok) {
-            alert(data.error || "Phòng không tồn tại hoặc đã kết thúc!");
+            const msg = data.error || "Phòng không tồn tại hoặc đã kết thúc!";
+            currentHttpRoomId = null;
+            if (window.NvbArena && typeof window.NvbArena.onJoinFailed === 'function') window.NvbArena.onJoinFailed(msg);
+            else alert(msg);
             btnJoinRoom.disabled = false;
             btnJoinRoom.innerText = "Vào phòng";
             guestConnectionMsg.classList.add('hidden');
@@ -2268,44 +2443,14 @@ async function joinRoomHttp(roomId) {
         setupGuestWebRtc();
 
         if (data.offer) {
-            console.log("[HTTP Signaling] Guest nhận Offer lập tức khi join!");
+            lastAppliedOfferSdp = data.offer;
             await handleWebRtcOffer(data.offer);
         }
-
-        // Bắt đầu poll nhận Offer (nếu chưa có) và ICE Candidates từ Host
-        if (httpPollInterval) clearInterval(httpPollInterval);
-        httpPollInterval = setInterval(async () => {
-            if (!peerConnection || peerConnection.connectionState === 'connected') {
-                if (peerConnection && peerConnection.connectionState === 'connected') {
-                    clearInterval(httpPollInterval);
-                    httpPollInterval = null;
-                }
-                return;
-            }
-            try {
-                const pollRes = await fetch(`/api/room/poll?roomId=${roomId}&role=guest`);
-                if (!pollRes.ok) return;
-                const pollData = await pollRes.json();
-
-                if (pollData.offer && (peerConnection.signalingState === 'stable' || !peerConnection.remoteDescription)) {
-                    console.log("[HTTP Signaling] Guest nhận Offer từ polling!");
-                    await handleWebRtcOffer(pollData.offer);
-                }
-
-                if (Array.isArray(pollData.candidates) && pollData.candidates.length > 0) {
-                    for (const cand of pollData.candidates) {
-                        try {
-                            await peerConnection.addIceCandidate(new RTCIceCandidate(cand));
-                        } catch (err) {
-                            console.warn("Lỗi add ICE candidate:", err);
-                        }
-                    }
-                }
-            } catch (_) {}
-        }, 400);
-
+        startSignalingPoll('guest');
     } catch (e) {
         console.error("Lỗi joinRoomHttp:", e);
+        currentHttpRoomId = null;
+        if (window.NvbArena && typeof window.NvbArena.onJoinFailed === 'function') window.NvbArena.onJoinFailed(e.message);
         showSyncNotification("⚠️ Không thể vào phòng: " + e.message, 4000);
         btnJoinRoom.disabled = false;
         btnJoinRoom.innerText = "Vào phòng";
@@ -2313,11 +2458,121 @@ async function joinRoomHttp(roomId) {
     }
 }
 
+// ==========================================
+// KÊNH ĐIỀU KHIỂN TIN CẬY (phòng, chat, Cấm & Chọn)
+// Kênh 'bvn-input' là loại không đảm bảo (chỉ hợp cho phím bấm),
+// nên tin quan trọng đi qua kênh 'bvn-ctrl' (ordered, tự gửi lại).
+// ==========================================
+let ctrlChannel = null;
+let ctrlQueue = [];
+
+function setupCtrlChannel(channel) {
+    ctrlChannel = channel;
+    channel.onopen = () => {
+        console.log('[Ctrl] Kênh điều khiển tin cậy đã mở');
+        const q = ctrlQueue;
+        ctrlQueue = [];
+        q.forEach(m => { try { channel.send(m); } catch (_) {} });
+        if (window.NvbArena && typeof window.NvbArena.onPeerConnected === 'function') {
+            window.NvbArena.onPeerConnected(myRole);
+        }
+    };
+    channel.onclose = () => {
+        if (ctrlChannel === channel) ctrlChannel = null;
+    };
+    channel.onmessage = (ev) => {
+        try {
+            handleNetworkMessage(JSON.parse(ev.data));
+        } catch (e) {
+            console.error('Lỗi parse Ctrl msg:', e);
+        }
+    };
+}
+
+function sendCtrlMessage(data) {
+    const raw = JSON.stringify(data);
+    if (ctrlChannel && ctrlChannel.readyState === 'open') {
+        ctrlChannel.send(raw);
+        return true;
+    }
+    ctrlQueue.push(raw);          // chưa mở: xếp hàng, mở xong gửi bù
+    if (ctrlQueue.length > 200) ctrlQueue.shift();
+    return false;
+}
+
+// Host: nạp sẵn game để có canvas stream cho khách ngay khi kết nối
+async function ensureHostGameReady() {
+    if (currentNetcodeMode !== 'stream') return;
+    if (!rufflePlayer) {
+        try { await initRuffleGame(); } catch (e) { console.warn('initRuffleGame lỗi:', e); }
+    }
+    if (!rufflePlayer) return; // Ruffle không tải được: vẫn cho tạo phòng, báo lỗi ở màn game
+    const start = Date.now();
+    while (!ruffleCanvas && Date.now() - start < 15000) {
+        findRuffleCanvas(rufflePlayer);
+        if (ruffleCanvas) break;
+        await new Promise(r => setTimeout(r, 250));
+    }
+}
+
+function closePeerSession() {
+    stopSignalingPoll();
+    if (reconnectState) { clearTimeout(reconnectState.timer); reconnectState = null; }
+    if (peerConnection) {
+        try { peerConnection.close(); } catch (_) {}
+        peerConnection = null;
+    }
+    inputChannel = null;
+    ctrlChannel = null;
+    ctrlQueue = [];
+    hasTriggeredPeerConnected = false;
+}
+
+// ==========================================
+// API MẠNG CHO GIAO DIỆN NVB ARENA
+// ==========================================
+window.NvbNet = {
+    get role() { return myRole; },
+    get roomId() { return currentHttpRoomId; },
+    isConnected() { return !!(ctrlChannel && ctrlChannel.readyState === 'open'); },
+    async createRoom(presetRoomId) {
+        closePeerSession();
+        await ensureHostGameReady();
+        await createRoomHttp(presetRoomId || generateRoomCode());
+        return currentHttpRoomId;
+    },
+    joinRoom(code) {
+        closePeerSession();
+        const clean = String(code || '').replace(/\s+/g, '').toLowerCase();
+        if (!clean) return false;
+        joinRoomAsGuest(clean);
+        return true;
+    },
+    send(msg) { return sendCtrlMessage(msg); },
+    // Host: dựng lại kết nối để stream lại hình (khách tự nhận offer mới qua cơ chế kết nối lại)
+    async restartStream() {
+        if (myRole !== 'host' || !currentHttpRoomId) return;
+        console.log('[Stream] Khách yêu cầu gửi lại hình => dựng lại kết nối');
+        await setupHostWebRtc();
+    },
+    // Host: khách cũ rời đi => dựng offer mới để người khác vào được
+    async reopenForNewGuest() {
+        if (myRole !== 'host' || !currentHttpRoomId) return;
+        hasTriggeredPeerConnected = false;
+        ctrlQueue = [];
+        await setupHostWebRtc();
+    },
+    leave() {
+        closePeerSession();
+        currentHttpRoomId = null;
+        myRole = null;
+    }
+};
+
 btnCreateRoom.addEventListener('click', () => {
     btnCreateRoom.disabled = true;
     btnCreateRoom.innerText = "Đang tạo phòng...";
-    const randomCode = Math.floor(1000 + Math.random() * 9000);
-    const roomId = `bvn-${randomCode}`;
+    const roomId = generateRoomCode();
     if (isVercelHost) {
         createRoomHttp(roomId);
     } else {
@@ -2326,7 +2581,7 @@ btnCreateRoom.addEventListener('click', () => {
 });
 
 btnJoinRoom.addEventListener('click', () => {
-    const code = inputRoomCode.value.trim().toLowerCase();
+    const code = inputRoomCode.value.replace(/\s+/g, '').toLowerCase();
     if (!code) {
         alert("Vui lòng nhập mã phòng!");
         return;
@@ -2637,7 +2892,7 @@ async function handleAutoDownscalePreset() {
 // Nút Đồng bộ lại / Khởi động lại
 btnSyncRestart.addEventListener('click', () => {
     if (confirm("Khởi động lại game để đồng bộ ván mới từ Frame 0 trên cả 2 máy?")) {
-        sendNetworkMessage({ type: 'sync_restart' });
+        sendFastMessage({ type: 'sync_restart' });
         triggerSynchronizedRestart();
     }
 });
@@ -3109,6 +3364,11 @@ function vibrateGamepad(duration = 150, weak = 0.5, strong = 0.5) {
 
 function dispatchActionFromGamepad(targetRole, action, isDown) {
     const eventType = isDown ? 'keydown' : 'keyup';
+
+    if (lockstepEngine.active) {
+        lockstepEngine.setKey(action, isDown);
+        return;
+    }
 
     // 1. Phím START (Enter / Menu chọn / Bắt đầu trận)
     if (action === 'START') {
@@ -3660,6 +3920,215 @@ const bvnBridge = {
     },
 };
 window.bvnBridge = bvnBridge;
+
+// ==========================================
+// LOCKSTEP BVN 2.6 (cả 2 máy cùng chạy game, chỉ gửi phím)
+// Cần game-lockstep.swf (game.swf đã chèn bộ lockstep, xem lockstep/BUILD.md)
+// ==========================================
+const LS_BITS = ['UP', 'DOWN', 'LEFT', 'RIGHT', 'ATTACK', 'JUMP', 'DASH', 'SUB', 'ULTI', 'ASSIST'];
+const LS_PRESEED = 30;      // 30 khung đầu (đếm ngược) phím rỗng, nạp sẵn ở cả 2 máy
+const LS_LOOKAHEAD = 3;
+const LS_RESEND_MS = 100;
+
+const lockstepEngine = {
+    active: false,
+    slot: 'p1',
+    delay: 4,
+    keys: {},
+    local: new Map(),
+    remote: new Map(),
+    producedUpTo: LS_PRESEED - 1,
+    pushedUpTo: LS_PRESEED - 1,
+    remoteContig: LS_PRESEED - 1,
+    peerAck: LS_PRESEED - 1,
+    gameFrame: 0,
+    wasOn: false,
+    timer: null,
+    lastSend: 0,
+    myHashes: new Map(),
+    peerHashes: new Map(),
+    desynced: false,
+    stalls: 0,
+
+    mask() {
+        let m = 0;
+        for (let i = 0; i < LS_BITS.length; i++) if (this.keys[LS_BITS[i]]) m |= (1 << i);
+        return m;
+    },
+
+    setKey(action, down) {
+        if (LS_BITS.includes(action)) this.keys[action] = !!down;
+    },
+
+    start({ slot, delay }) {
+        this.stop(true);
+        this.active = true;
+        this.slot = slot === 'p2' ? 'p2' : 'p1';
+        this.delay = Math.max(2, Math.min(12, Number(delay) || 4));
+        this.keys = {};
+        this.local = new Map();
+        this.remote = new Map();
+        for (let f = 0; f < LS_PRESEED; f++) { this.local.set(f, 0); this.remote.set(f, 0); }
+        this.producedUpTo = this.pushedUpTo = this.remoteContig = this.peerAck = LS_PRESEED - 1;
+        this.gameFrame = 0;
+        this.wasOn = false;
+        this.myHashes = new Map();
+        this.peerHashes = new Map();
+        this.desynced = false;
+        this.stalls = 0;
+        lsClock.setActive(true);
+        this.timer = setInterval(() => this.loop(), 8);
+        console.log(`[Lockstep] Bắt đầu: slot=${this.slot}, độ trễ=${this.delay} khung`);
+    },
+
+    stop(silent) {
+        if (this.timer) clearInterval(this.timer);
+        this.timer = null;
+        if (this.active && !silent) console.log('[Lockstep] Dừng');
+        this.active = false;
+        lsClock.setActive(false);
+        lsClock.unfreeze();
+        try { if (bvnBridge.isReady()) bvnBridge.call('lsEnd'); } catch (_) {}
+    },
+
+    loop() {
+        if (!this.active) return;
+        let st;
+        try { st = bvnBridge.call('lsStatus'); } catch (_) { return; }
+        if (typeof st !== 'string') return;
+        const [fr, stalls, on, hashes] = st.split('|');
+        this.gameFrame = Number(fr) || 0;
+        this.stalls = Number(stalls) || 0;
+        if (on === '1') this.wasOn = true;
+        else if (this.wasOn) { this.stop(); return; }   // hết trận: game tự tắt lockstep
+
+        if (hashes) {
+            const out = [];
+            for (const h of hashes.split(';')) {
+                const [f, v] = h.split(':');
+                if (v === undefined) continue;
+                this.myHashes.set(Number(f), v);
+                out.push([Number(f), v]);
+                this.checkHash(Number(f));
+            }
+            if (out.length) sendFastMessage({ type: 'ls_hash', h: out });
+        }
+
+        // Tạo phím của mình cho tới khung (hiện tại + độ trễ)
+        const target = this.gameFrame + this.delay;
+        let produced = false;
+        while (this.producedUpTo < target) {
+            this.producedUpTo++;
+            this.local.set(this.producedUpTo, this.mask());
+            produced = true;
+        }
+
+        const now = Date.now();
+        if (produced || now - this.lastSend > LS_RESEND_MS) this.send(now);
+        this.pushReady();
+    },
+
+    send(now) {
+        // Gửi lại mọi khung đối thủ chưa xác nhận (tối đa 60) => mất gói vẫn không sao
+        const from = Math.max(this.peerAck + 1, this.producedUpTo - 59);
+        if (from > this.producedUpTo) return;
+        const m = [];
+        for (let f = from; f <= this.producedUpTo; f++) m.push(this.local.get(f) || 0);
+        sendFastMessage({ type: 'ls_in', from, m, ack: this.remoteContig });
+        this.lastSend = now;
+    },
+
+    onRemote(msg) {
+        if (!this.active) return;
+        if (Array.isArray(msg.m)) {
+            for (let i = 0; i < msg.m.length; i++) this.remote.set(msg.from + i, msg.m[i] & 1023);
+            while (this.remote.has(this.remoteContig + 1)) this.remoteContig++;
+        }
+        if (typeof msg.ack === 'number' && msg.ack > this.peerAck) this.peerAck = msg.ack;
+        this.pushReady();
+    },
+
+    pushReady() {
+        const rows = [];
+        let f = this.pushedUpTo + 1;
+        while (this.local.has(f) && this.remote.has(f)) {
+            const mine = this.local.get(f), theirs = this.remote.get(f);
+            const p1 = this.slot === 'p1' ? mine : theirs;
+            const p2 = this.slot === 'p1' ? theirs : mine;
+            rows.push(`${f},${p1},${p2}`);
+            this.local.delete(f - 120); this.remote.delete(f - 120);  // dọn bộ nhớ
+            f++;
+        }
+        if (!rows.length) return;
+        this.pushedUpTo = f - 1;
+        try { bvnBridge.call('lsPush', rows.join(';')); } catch (_) {}
+        lsClock.unfreeze();
+    },
+
+    onPeerHashes(list) {
+        for (const [f, v] of list || []) { this.peerHashes.set(f, v); this.checkHash(f); }
+    },
+
+    checkHash(f) {
+        const a = this.myHashes.get(f), b = this.peerHashes.get(f);
+        if (a === undefined || b === undefined) return;
+        this.myHashes.delete(f); this.peerHashes.delete(f);
+        if (a === b) this.matched = (this.matched || 0) + 1;
+        if (a !== b && !this.desynced) {
+            this.desynced = true;
+            console.warn(`[Lockstep] LỆCH TRẬN tại khung ${f}: ${a} vs ${b}`);
+            showSyncNotification('⚠️ Hai máy bị lệch trận (Lockstep thử nghiệm). Hãy báo lại cho chủ web nhé!', 6000);
+        }
+    }
+};
+window.lockstepEngine = lockstepEngine;
+
+// Game gọi khi thiếu phím cho các khung sắp tới: đóng băng đồng hồ => Ruffle không chạy khung nào
+window.bvnLsStall = function () { lsClock.freeze(); return 1; };
+window.bvnLsBegin = function () { console.log('[Lockstep] Vạch xuất phát'); return 1; };
+
+function lockstepDelayFromPing() {
+    const rtt = Number(document.getElementById('pingVal')?.innerText) || 80;
+    return Math.max(3, Math.min(12, Math.ceil((rtt / 2 + 25) / 33.3) + 1));
+}
+window.lockstepDelayFromPing = lockstepDelayFromPing;
+
+// Vào trận Lockstep (cả host và khách đều gọi, cùng cfg / seed / delay)
+window.startLockstepMatch = async function (cfg, slot, seed, delay) {
+    if (window.TceamHub) window.TceamHub.hide();
+    if (loadingOverlay) {
+        loadingOverlay.classList.remove('hidden');
+        if (loadingMsg) loadingMsg.innerText = 'Đang nạp game cho chế độ Lockstep...';
+        if (loadingSubMsg) loadingSubMsg.innerText = 'Hai máy sẽ tự đồng bộ khi vào trận.';
+    }
+    currentEdition = 'bvn26';
+    window.__wantLockstepSwf = true;
+    if (window.__loadedSwfKind !== 'lockstep' || !bvnBridge.isReady()) {
+        await initRuffleGame();
+    }
+    const t0 = Date.now();
+    while (Date.now() - t0 < 30000) {
+        try { if (bvnBridge.isReady() && bvnBridge.call('lsStatus')) break; } catch (_) {}
+        await new Promise(r => setTimeout(r, 200));
+    }
+    if (loadingOverlay) loadingOverlay.classList.add('hidden');
+    if (!bvnBridge.call('lsStatus')) {
+        showSyncNotification('❌ Không nạp được game-lockstep.swf. Hãy chuyển về chế độ Stream.', 6000);
+        return false;
+    }
+    bvnBridge.call('skipIntroToMenu');
+    await new Promise(r => setTimeout(r, 400));
+    lockstepEngine.start({ slot, delay });
+    bvnBridge.call('lsSession', seed, LS_LOOKAHEAD);
+    const pre = [];
+    for (let f = 0; f < LS_PRESEED; f++) pre.push(`${f},0,0`);
+    bvnBridge.call('lsPush', pre.join(';'));
+    bvnBridge.call('startCustomMatch', cfg.p1, cfg.p2, cfg.p1Assist, cfg.p2Assist, cfg.stage, 3);
+    focusGame();
+    return true;
+};
+window.stopLockstepMatch = function () { if (lockstepEngine.active) lockstepEngine.stop(); };
+
 
 // Macro Virtual Driver tự động điều khiển vào thẳng màn hình chiến đấu cho BVN 2.6
 // Di chuyển con trỏ P1 & P2 theo đúng tọa độ (row, col) của tướng & trợ thủ đã chọn
@@ -4470,7 +4939,8 @@ window.addEventListener('DOMContentLoaded', () => {
     if (roomParam) {
         inputRoomCode.value = roomParam;
         setTimeout(() => {
-            joinRoomAsGuest(roomParam);
+            if (window.NvbArena && typeof window.NvbArena.joinFromInvite === 'function') window.NvbArena.joinFromInvite(roomParam);
+            else joinRoomAsGuest(roomParam);
         }, 800);
     }
 });
