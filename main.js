@@ -477,7 +477,8 @@ const EDITIONS = {
     }
 };
 
-let currentEdition = localStorage.getItem('bvn_game_edition') || 'animebattle';
+// Mặc định bản 2.6 (bản 500 đang chuyển sang tự host, chưa dùng được online)
+let currentEdition = localStorage.getItem('bvn_game_edition') || 'bvn26';
 
 let socket = null;
 let peerConnection = null;
@@ -2537,7 +2538,14 @@ window.NvbNet = {
     isConnected() { return !!(ctrlChannel && ctrlChannel.readyState === 'open'); },
     async createRoom(presetRoomId) {
         closePeerSession();
-        await ensureHostGameReady();
+        // Phòng online hiện dùng bản 2.6: không để lựa chọn cũ (bản 500 trên server ngoài) làm treo việc tạo phòng
+        if (currentEdition !== 'bvn26') {
+            currentEdition = 'bvn26';
+            try { localStorage.setItem('bvn_game_edition', 'bvn26'); } catch (_) {}
+            if (gameEditionSelect) gameEditionSelect.value = 'bvn26';
+        }
+        // Nạp game để stream, nhưng tối đa 12s rồi vẫn tạo phòng (game tiếp tục nạp ở nền)
+        await Promise.race([ensureHostGameReady(), new Promise(r => setTimeout(r, 12000))]);
         await createRoomHttp(presetRoomId || generateRoomCode());
         return currentHttpRoomId;
     },
