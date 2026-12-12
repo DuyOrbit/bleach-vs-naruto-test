@@ -523,6 +523,23 @@ app.get('/assets/*', (req, res, next) => {
     });
 });
 
+// Trên Vercel, fighter/ và music/ (41 MB) không đóng gói vào Lambda mà chuyển hướng sang jsDelivr CDN (có CORS *)
+app.get('/fighter/*', (req, res, next) => {
+    const rel = String(req.params[0] || '').replace(/^\/+/, '');
+    if (!rel || rel.includes('..')) return next();
+    const localPath = path.join(process.cwd(), 'fighter', rel);
+    if (fs.existsSync(localPath)) return res.sendFile(localPath);
+    return res.redirect(302, 'https://cdn.jsdelivr.net/gh/DuyOrbit/naruto-vs-bleach-online@main/fighter/' + encodeURI(rel));
+});
+
+app.get('/music/*', (req, res, next) => {
+    const rel = String(req.params[0] || '').replace(/^\/+/, '');
+    if (!rel || rel.includes('..')) return next();
+    const localPath = path.join(process.cwd(), 'music', rel);
+    if (fs.existsSync(localPath)) return res.sendFile(localPath);
+    return res.redirect(302, 'https://cdn.jsdelivr.net/gh/DuyOrbit/naruto-vs-bleach-online@main/music/' + encodeURI(rel));
+});
+
 // Điều hướng trang về index.html (chỉ áp dụng cho trang web, KHÔNG bắt nhầm file tĩnh .css, .js, .swf)
 app.get('*', (req, res) => {
     if (req.path.match(/\.[a-zA-Z0-9]+$/)) {
